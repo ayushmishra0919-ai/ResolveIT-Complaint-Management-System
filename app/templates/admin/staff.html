@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}Staff Team{% endblock %}
+{% block page_title %}Staff Management{% endblock %}
+{% block page_subtitle %}Onboard specialists and monitor ticket assignments{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="surface-card">
+      <div class="surface-card-header">
+        <h6 class="mb-0 fw-bold"><i class="bi bi-person-plus-fill text-primary me-2"></i>Add New Staff Member</h6>
+      </div>
+      <div class="surface-card-body">
+        <form method="POST" novalidate>
+          {{ form.hidden_tag() }}
+          <div class="row g-3">
+            <div class="col-12">
+              {{ form.full_name.label(class="form-label") }}
+              {{ form.full_name(class="form-control" + (" is-invalid" if form.full_name.errors else ""), placeholder="e.g. Arjun Verma") }}
+              {% for err in form.full_name.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-12">
+              {{ form.email.label(class="form-label") }}
+              {{ form.email(class="form-control" + (" is-invalid" if form.email.errors else ""), placeholder="staff@organization.com") }}
+              {% for err in form.email.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-sm-6">
+              {{ form.employee_code.label(class="form-label") }}
+              {{ form.employee_code(class="form-control" + (" is-invalid" if form.employee_code.errors else ""), placeholder="EMP-101") }}
+              {% for err in form.employee_code.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-sm-6">
+              {{ form.specialization.label(class="form-label") }}
+              {{ form.specialization(class="form-select") }}
+            </div>
+            <div class="col-sm-6">
+              {{ form.department.label(class="form-label") }}
+              {{ form.department(class="form-control" + (" is-invalid" if form.department.errors else ""), placeholder="IT & Networking") }}
+              {% for err in form.department.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-sm-6">
+              {{ form.phone.label(class="form-label") }}
+              {{ form.phone(class="form-control", placeholder="Optional") }}
+            </div>
+            <div class="col-12">
+              {{ form.password.label(class="form-label") }}
+              {{ form.password(class="form-control" + (" is-invalid" if form.password.errors else ""), placeholder="Min. 8 characters") }}
+              {% for err in form.password.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary w-100 rounded-pill mt-4">
+            <i class="bi bi-plus-circle me-1"></i>Create Staff Account
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="surface-card">
+      <div class="surface-card-header">
+        <h6 class="mb-0 fw-bold">Staff Directory ({{ staff_members|length }})</h6>
+      </div>
+      <div class="table-responsive">
+        {% if staff_members %}
+          <table class="table table-modern">
+            <thead>
+              <tr>
+                <th>Staff</th>
+                <th>Code</th>
+                <th>Specialization</th>
+                <th>Tickets</th>
+                <th>Availability</th>
+                <th class="text-end">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for s in staff_members %}
+                <tr>
+                  <td>
+                    <div class="fw-semibold">{{ s.user.full_name }}</div>
+                    <div class="text-muted small">{{ s.user.email }}</div>
+                  </td>
+                  <td><span class="ticket-code">{{ s.employee_code }}</span></td>
+                  <td class="small">{{ s.specialization }}</td>
+                  <td class="fw-semibold">{{ s.assigned_complaints|length }}</td>
+                  <td>
+                    {% if s.is_available %}
+                      <span class="pill-badge status-resolved"><span class="pill-dot"></span>Available</span>
+                    {% else %}
+                      <span class="pill-badge status-pending"><span class="pill-dot"></span>Busy</span>
+                    {% endif %}
+                  </td>
+                  <td class="text-end">
+                    <form method="POST" action="{{ url_for('admin.toggle_staff_availability', staff_id=s.id) }}">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <button type="submit" class="btn btn-sm btn-outline-secondary rounded-pill px-3">Toggle</button>
+                    </form>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        {% else %}
+          <div class="empty-state">
+            <i class="bi bi-person-badge"></i>
+            <h6 class="fw-bold text-dark">No staff members registered yet</h6>
+            <p class="small mb-0">Use the form on the left to add technicians who can resolve complaints.</p>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

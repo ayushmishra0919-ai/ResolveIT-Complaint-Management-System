@@ -1,0 +1,66 @@
+{% extends "public_base.html" %}
+{% block title %}Create Account{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper">
+  <div class="container">
+    <div class="row justify-content-center">
+      <div class="col-md-9 col-lg-6">
+        <div class="auth-card p-4 p-sm-5">
+          <div class="text-center mb-4">
+            <img src="{{ url_for('static', filename='img/favicon.svg') }}" alt="ResolveIT" width="46" height="46" class="mb-3">
+            <h2 class="fw-bold h4 mb-1">Create your ResolveIT account</h2>
+            <p class="text-muted small mb-0">Register to submit and track complaints in real time</p>
+          </div>
+
+          <form method="POST" novalidate>
+            {{ form.hidden_tag() }}
+            <div class="row g-3">
+              <div class="col-12">
+                {{ form.full_name.label(class="form-label") }}
+                {{ form.full_name(class="form-control" + (" is-invalid" if form.full_name.errors else ""), placeholder="e.g. Ananya Sharma") }}
+                {% for err in form.full_name.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+              </div>
+              <div class="col-12">
+                {{ form.email.label(class="form-label") }}
+                {{ form.email(class="form-control" + (" is-invalid" if form.email.errors else ""), placeholder="you@organization.com", autocomplete="email") }}
+                {% for err in form.email.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+              </div>
+              <div class="col-sm-6">
+                {{ form.department.label(class="form-label") }}
+                {{ form.department(class="form-control" + (" is-invalid" if form.department.errors else ""), placeholder="e.g. Computer Science") }}
+                {% for err in form.department.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+              </div>
+              <div class="col-sm-6">
+                {{ form.phone.label(class="form-label") }}
+                {{ form.phone(class="form-control" + (" is-invalid" if form.phone.errors else ""), placeholder="Optional") }}
+                {% for err in form.phone.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+              </div>
+              <div class="col-sm-6">
+                {{ form.password.label(class="form-label") }}
+                {{ form.password(class="form-control" + (" is-invalid" if form.password.errors else ""), placeholder="Min. 8 characters", autocomplete="new-password") }}
+                {% for err in form.password.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+              </div>
+              <div class="col-sm-6">
+                {{ form.confirm_password.label(class="form-label") }}
+                {{ form.confirm_password(class="form-control" + (" is-invalid" if form.confirm_password.errors else ""), placeholder="Repeat password", autocomplete="new-password") }}
+                {% for err in form.confirm_password.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+              </div>
+            </div>
+
+            <div class="mt-4">
+              {{ form.submit(class="btn btn-primary w-100 py-2 rounded-pill") }}
+            </div>
+          </form>
+
+          <hr class="my-4">
+          <p class="text-center text-muted small mb-0">
+            Already have an account?
+            <a href="{{ url_for('auth.login') }}" class="fw-semibold text-primary">Sign in</a>
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

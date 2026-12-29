@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% from "components/_status_badge.html" import status_badge %}
+{% from "components/_priority_badge.html" import priority_badge %}
+
+{% block title %}Manage {{ complaint.ticket_id }}{% endblock %}
+{% block page_title %}Manage Complaint{% endblock %}
+{% block page_subtitle %}Ticket {{ complaint.ticket_id }}{% endblock %}
+
+{% block content %}
+<div class="mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+  <a href="{{ url_for('admin.complaints') }}" class="btn btn-sm btn-outline-secondary rounded-pill px-3">
+    <i class="bi bi-arrow-left me-1"></i>Back to All Complaints
+  </a>
+  <div class="d-flex gap-2">
+    <button type="button" class="btn btn-sm btn-light border rounded-pill px-3" data-copy-ticket="{{ complaint.ticket_id }}">
+      <i class="bi bi-clipboard me-1"></i>Copy Ticket ID
+    </button>
+    <form method="POST" action="{{ url_for('admin.delete_complaint', complaint_id=complaint.id) }}" data-confirm="Permanently delete complaint {{ complaint.ticket_id }}?">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-3">
+        <i class="bi bi-trash me-1"></i>Delete
+      </button>
+    </form>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="surface-card mb-4">
+      <div class="surface-card-header">
+        <div>
+          <span class="ticket-code mb-2 d-inline-block">{{ complaint.ticket_id }}</span>
+          <h4 class="fw-bold mb-0">{{ complaint.title }}</h4>
+        </div>
+        <div class="d-flex gap-2">
+          {{ priority_badge(complaint.priority) }}
+          {{ status_badge(complaint.status) }}
+        </div>
+      </div>
+      <div class="surface-card-body">
+        <h6 class="text-muted small text-uppercase fw-bold">Description</h6>
+        <p class="mb-4" style="white-space: pre-line;">{{ complaint.description }}</p>
+        <div class="row g-3 small bg-light rounded-3 p-3 border">
+          <div class="col-sm-6"><strong>Submitted By:</strong> {{ complaint.user.full_name }} ({{ complaint.user.email }})</div>
+          <div class="col-sm-6"><strong>Category:</strong> {{ complaint.category }}</div>
+          <div class="col-sm-6"><strong>Location:</strong> {{ complaint.location or 'Not specified' }}</div>
+          <div class="col-sm-6"><strong>Submitted On:</strong> {{ complaint.created_at|fmt_dt }}</div>
+          {% if complaint.resolved_at %}
+            <div class="col-sm-6 text-success"><strong>Resolved On:</strong> {{ complaint.resolved_at|fmt_dt }}</div>
+            <div class="col-sm-6 text-success"><strong>Resolution Time:</strong> {{ complaint.resolution_hours }} hrs</div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <div class="surface-card">
+      <div class="surface-card-header">
+        <h6 class="mb-0 fw-bold"><i class="bi bi-clock-history text-primary me-2"></i>Resolution History</h6>
+        <span class="badge bg-light text-dark border">{{ complaint.updates|length }} events</span>
+      </div>
+      <div class="surface-card-body">
+        <div class="timeline">
+          {% for u in complaint.updates %}
+            <div class="timeline-item">
+              <span class="timeline-dot {% if u.action == 'Resolved' %}dot-resolved{% elif u.action == 'Rejected' %}dot-rejected{% elif u.action == 'Assigned' %}dot-assigned{% elif u.action == 'Submitted' %}dot-pending{% endif %}"></span>
+              <div class="d-flex flex-wrap justify-content-between gap-2 mb-1">
+                <div class="fw-bold small">
+                  {{ u.action }}
+                  {% if u.new_status and u.old_status != u.new_status %}
+                    <span class="text-muted fw-normal">({{ u.old_status or 'New' }} → {{ u.new_status }})</span>
+                  {% endif %}
+                </div>
+                <span class="text-muted" style="font-size: 0.76rem;">{{ u.created_at|fmt_dt }}</span>
+              </div>
+              <p class="small text-secondary mb-1">{{ u.remarks }}</p>
+              <div class="text-muted" style="font-size: 0.74rem;">
+                By {{ u.updated_by.full_name if u.updated_by else 'System' }}
+                {% if u.updated_by %}<span class="text-capitalize">({{ u.updated_by.role }})</span>{% endif %}
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="surface-card sticky-top" style="top: 90px;">
+      <div class="surface-card-header">
+        <h6 class="mb-0 fw-bold"><i class="bi bi-sliders text-primary me-2"></i>Admin Controls</h6>
+      </div>
+      <div class="surface-card-body">
+        <form method="POST" novalidate>
+          {{ form.hidden_tag() }}
+          <div class="mb-3">
+            {{ form.assigned_staff_id.label(class="form-label") }}
+            {{ form.assigned_staff_id(class="form-select") }}
+            <div class="form-text small">Assigning a Pending ticket automatically sets it to In Progress.</div>
+          </div>
+          <div class="mb-3">
+            {{ form.status.label(class="form-label") }}
+            {{ form.status(class="form-select") }}
+          </div>
+          <div class="mb-4">
+            {{ form.admin_remarks.label(class="form-label") }}
+            {{ form.admin_remarks(class="form-control", rows="4", placeholder="Add triage notes, instructions for staff, or closure remarks...") }}
+          </div>
+          <button type="submit" class="btn btn-primary w-100 rounded-pill py-2">
+            <i class="bi bi-check2-circle me-1"></i>Save Changes
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

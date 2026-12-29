@@ -1,0 +1,6 @@
+{% macro status_badge(status) %}
+  {% set slug = status|lower|replace(' ', '-') %}
+  <span class="pill-badge status-{{ slug }}">
+    <span class="pill-dot"></span>{{ status }}
+  </span>
+{% endmacro %}

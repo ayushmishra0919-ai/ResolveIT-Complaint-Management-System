@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% from "components/_kpi_card.html" import kpi_card %}
+{% from "components/_status_badge.html" import status_badge %}
+{% from "components/_priority_badge.html" import priority_badge %}
+
+{% block title %}Staff Dashboard{% endblock %}
+{% block page_title %}Staff Workspace{% endblock %}
+{% block page_subtitle %}{{ staff_profile.employee_code }} &middot; {{ staff_profile.specialization }} ({{ staff_profile.department }}){% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl-3">
+    {{ kpi_card("Assigned to Me", stats.total, "bi-clipboard2-fill", "icon-indigo") }}
+  </div>
+  <div class="col-6 col-xl-3">
+    {{ kpi_card("Pending Start", stats.pending, "bi-hourglass-split", "icon-amber") }}
+  </div>
+  <div class="col-6 col-xl-3">
+    {{ kpi_card("In Progress", stats.in_progress, "bi-wrench-adjustable", "icon-sky") }}
+  </div>
+  <div class="col-6 col-xl-3">
+    {{ kpi_card("Resolved", stats.resolved, "bi-check-circle-fill", "icon-emerald", stats.resolution_rate|string + "% completed") }}
+  </div>
+</div>
+
+<div class="surface-card">
+  <div class="surface-card-header">
+    <div>
+      <h6 class="mb-0 fw-bold">My Assigned Complaints</h6>
+      <div class="text-muted small">Only complaints assigned specifically to you are shown here</div>
+    </div>
+    <a href="{{ url_for('staff.complaints') }}" class="btn btn-sm btn-soft-primary rounded-pill px-3">View All Assigned</a>
+  </div>
+  <div class="table-responsive">
+    {% if assigned_complaints %}
+      <table class="table table-modern">
+        <thead>
+          <tr>
+            <th>Ticket ID</th>
+            <th>Complaint</th>
+            <th>Category</th>
+            <th>Priority</th>
+            <th>Status</th>
+            <th>Last Updated</th>
+            <th class="text-end">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in assigned_complaints %}
+            <tr>
+              <td><span class="ticket-code">{{ c.ticket_id }}</span></td>
+              <td>
+                <div class="fw-semibold">{{ c.title }}</div>
+                {% if c.location %}<div class="text-muted small"><i class="bi bi-geo-alt me-1"></i>{{ c.location }}</div>{% endif %}
+              </td>
+              <td class="small">{{ c.category }}</td>
+              <td>{{ priority_badge(c.priority) }}</td>
+              <td>{{ status_badge(c.status) }}</td>
+              <td class="text-muted small text-nowrap">{{ c.updated_at|fmt_dt('%d %b %Y') }}</td>
+              <td class="text-end">
+                <a href="{{ url_for('staff.complaint_detail', complaint_id=c.id) }}" class="btn btn-sm btn-primary rounded-pill px-3">Update</a>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <div class="empty-state">
+        <i class="bi bi-check2-all"></i>
+        <h6 class="fw-bold text-dark">No assigned complaints right now</h6>
+        <p class="small mb-0">When an administrator assigns a ticket to you, it will appear here immediately.</p>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

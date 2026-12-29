@@ -1,0 +1,14 @@
+{% macro kpi_card(label, value, icon, color_class, note='') %}
+<div class="kpi-card">
+  <div class="d-flex align-items-start justify-content-between mb-2">
+    <span class="kpi-label">{{ label }}</span>
+    <span class="kpi-icon {{ color_class }}">
+      <i class="bi {{ icon }}"></i>
+    </span>
+  </div>
+  <div class="kpi-value">{{ value }}</div>
+  {% if note %}
+    <div class="text-muted small mt-1">{{ note }}</div>
+  {% endif %}
+</div>
+{% endmacro %}

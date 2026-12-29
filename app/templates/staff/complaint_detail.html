@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% from "components/_status_badge.html" import status_badge %}
+{% from "components/_priority_badge.html" import priority_badge %}
+
+{% block title %}Work Ticket {{ complaint.ticket_id }}{% endblock %}
+{% block page_title %}Assigned Complaint{% endblock %}
+{% block page_subtitle %}Ticket {{ complaint.ticket_id }}{% endblock %}
+
+{% block content %}
+<div class="mb-3 d-flex justify-content-between align-items-center">
+  <a href="{{ url_for('staff.complaints') }}" class="btn btn-sm btn-outline-secondary rounded-pill px-3">
+    <i class="bi bi-arrow-left me-1"></i>Back to Assigned Tickets
+  </a>
+  <button type="button" class="btn btn-sm btn-light border rounded-pill px-3" data-copy-ticket="{{ complaint.ticket_id }}">
+    <i class="bi bi-clipboard me-1"></i>Copy Ticket ID
+  </button>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="surface-card mb-4">
+      <div class="surface-card-header">
+        <div>
+          <span class="ticket-code mb-2 d-inline-block">{{ complaint.ticket_id }}</span>
+          <h4 class="fw-bold mb-0">{{ complaint.title }}</h4>
+        </div>
+        <div class="d-flex gap-2">
+          {{ priority_badge(complaint.priority) }}
+          {{ status_badge(complaint.status) }}
+        </div>
+      </div>
+      <div class="surface-card-body">
+        <h6 class="text-muted small text-uppercase fw-bold">Problem Description</h6>
+        <p class="mb-4" style="white-space: pre-line;">{{ complaint.description }}</p>
+
+        <div class="row g-2 small bg-light border rounded-3 p-3 mb-3">
+          <div class="col-sm-6"><strong>Reporter:</strong> {{ complaint.user.full_name }}</div>
+          <div class="col-sm-6"><strong>Department:</strong> {{ complaint.user.department or '—' }}</div>
+          <div class="col-sm-6"><strong>Category:</strong> {{ complaint.category }}</div>
+          <div class="col-sm-6"><strong>Location:</strong> {{ complaint.location or 'Not specified' }}</div>
+          <div class="col-sm-6"><strong>Submitted:</strong> {{ complaint.created_at|fmt_dt }}</div>
+          {% if complaint.user.phone %}
+            <div class="col-sm-6"><strong>Contact:</strong> {{ complaint.user.phone }}</div>
+          {% endif %}
+        </div>
+
+        {% if complaint.admin_remarks %}
+          <div class="p-3 rounded-3 border" style="background: #eef2ff;">
+            <div class="fw-bold small text-primary mb-1"><i class="bi bi-info-circle me-1"></i>Admin Instructions</div>
+            <div class="small">{{ complaint.admin_remarks }}</div>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="surface-card">
+      <div class="surface-card-header">
+        <h6 class="mb-0 fw-bold"><i class="bi bi-clock-history text-primary me-2"></i>Activity Timeline</h6>
+      </div>
+      <div class="surface-card-body">
+        <div class="timeline">
+          {% for u in complaint.updates %}
+            <div class="timeline-item">
+              <span class="timeline-dot {% if u.action == 'Resolved' %}dot-resolved{% elif u.action == 'Rejected' %}dot-rejected{% elif u.action == 'Assigned' %}dot-assigned{% elif u.action == 'Submitted' %}dot-pending{% endif %}"></span>
+              <div class="d-flex flex-wrap justify-content-between gap-2 mb-1">
+                <div class="fw-bold small">{{ u.action }}</div>
+                <span class="text-muted" style="font-size: 0.76rem;">{{ u.created_at|fmt_dt }}</span>
+              </div>
+              <p class="small text-secondary mb-1">{{ u.remarks }}</p>
+              <div class="text-muted" style="font-size: 0.74rem;">
+                By {{ u.updated_by.full_name if u.updated_by else 'System' }}
+                {% if u.updated_by %}<span class="text-capitalize">({{ u.updated_by.role }})</span>{% endif %}
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="surface-card sticky-top" style="top: 90px;">
+      <div class="surface-card-header">
+        <h6 class="mb-0 fw-bold"><i class="bi bi-wrench-adjustable text-primary me-2"></i>Update Progress</h6>
+      </div>
+      <div class="surface-card-body">
+        {% if complaint.status == 'Rejected' %}
+          <div class="alert alert-warning small mb-0">
+            This complaint was rejected by an administrator and cannot be modified.
+          </div>
+        {% else %}
+          <form method="POST" novalidate>
+            {{ form.hidden_tag() }}
+            <div class="mb-3">
+              {{ form.status.label(class="form-label") }}
+              {{ form.status(class="form-select") }}
+            </div>
+            <div class="mb-4">
+              {{ form.remarks.label(class="form-label") }}
+              {{ form.remarks(class="form-control" + (" is-invalid" if form.remarks.errors else ""), rows="5", placeholder="Describe diagnostics, parts replaced, or verification steps performed...") }}
+              {% for err in form.remarks.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+            </div>
+            <button type="submit" class="btn btn-primary w-100 rounded-pill py-2">
+              <i class="bi bi-send-check me-1"></i>Post Update
+            </button>
+          </form>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

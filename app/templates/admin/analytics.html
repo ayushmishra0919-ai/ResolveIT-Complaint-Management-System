@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% from "components/_kpi_card.html" import kpi_card %}
+
+{% block title %}Analytics & Reports{% endblock %}
+{% block page_title %}Analytics &amp; Resolution Statistics{% endblock %}
+{% block page_subtitle %}Real-time insights powered by PostgreSQL and Chart.js{% endblock %}
+
+{% block content %}
+<div data-analytics-url="{{ url_for('admin.analytics_api') }}">
+  <div class="row g-3 mb-4">
+    <div class="col-md-3 col-6">
+      {{ kpi_card("Resolution Rate", analytics.kpis.resolution_rate|string + "%", "bi-trophy-fill", "icon-emerald", analytics.kpis.resolved|string + " of " + analytics.kpis.total|string + " resolved") }}
+    </div>
+    <div class="col-md-3 col-6">
+      {{ kpi_card("Avg. Resolution Time", analytics.kpis.avg_resolution_hours|string + " hrs", "bi-stopwatch-fill", "icon-indigo", "Resolved tickets only") }}
+    </div>
+    <div class="col-md-3 col-6">
+      {{ kpi_card("Active Staff", analytics.kpis.total_staff, "bi-person-badge-fill", "icon-sky", "Assigned technicians") }}
+    </div>
+    <div class="col-md-3 col-6">
+      {{ kpi_card("Registered Users", analytics.kpis.total_users, "bi-people-fill", "icon-slate", "Standard user accounts") }}
+    </div>
+  </div>
+
+  <div class="row g-4 mb-4">
+    <div class="col-lg-6">
+      <div class="surface-card h-100">
+        <div class="surface-card-header"><h6 class="mb-0 fw-bold">Monthly Trend (Submitted vs. Resolved)</h6></div>
+        <div class="surface-card-body"><div class="chart-container"><canvas id="monthlyTrendChart"></canvas></div></div>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="surface-card h-100">
+        <div class="surface-card-header"><h6 class="mb-0 fw-bold">Status Distribution</h6></div>
+        <div class="surface-card-body"><div class="chart-container"><canvas id="statusChart"></canvas></div></div>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="surface-card h-100">
+        <div class="surface-card-header"><h6 class="mb-0 fw-bold">Complaints by Category</h6></div>
+        <div class="surface-card-body"><div class="chart-container"><canvas id="categoryChart"></canvas></div></div>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="surface-card h-100">
+        <div class="surface-card-header"><h6 class="mb-0 fw-bold">Complaints by Priority</h6></div>
+        <div class="surface-card-body"><div class="chart-container"><canvas id="priorityChart"></canvas></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="surface-card">
+    <div class="surface-card-header">
+      <h6 class="mb-0 fw-bold"><i class="bi bi-award text-primary me-2"></i>Staff Resolution Performance</h6>
+    </div>
+    <div class="table-responsive">
+      {% if analytics.staff_performance %}
+        <table class="table table-modern">
+          <thead>
+            <tr>
+              <th>Staff Member</th>
+              <th>Employee Code</th>
+              <th>Specialization</th>
+              <th>Assigned</th>
+              <th>In Progress</th>
+              <th>Resolved</th>
+              <th style="width: 200px;">Resolution Rate</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in analytics.staff_performance %}
+              <tr>
+                <td class="fw-semibold">{{ row.name }}</td>
+                <td><span class="ticket-code">{{ row.employee_code }}</span></td>
+                <td>{{ row.specialization }}</td>
+                <td>{{ row.assigned }}</td>
+                <td>{{ row.active }}</td>
+                <td class="text-success fw-semibold">{{ row.resolved }}</td>
+                <td>
+                  <div class="d-flex align-items-center gap-2">
+                    <div class="progress flex-grow-1" style="height: 8px;">
+                      <div class="progress-bar bg-success" style="width: {{ row.rate }}%;"></div>
+                    </div>
+                    <span class="small fw-semibold">{{ row.rate }}%</span>
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <div class="empty-state">
+          <i class="bi bi-person-plus"></i>
+          <h6 class="fw-bold text-dark">No staff members added yet</h6>
+          <p class="small mb-0">Add staff accounts in the Staff Team section to track resolution performance.</p>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+  <script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% from "components/_kpi_card.html" import kpi_card %}
+{% from "components/_status_badge.html" import status_badge %}
+{% from "components/_priority_badge.html" import priority_badge %}
+
+{% block title %}Admin Dashboard{% endblock %}
+{% block page_title %}Administrator Dashboard{% endblock %}
+{% block page_subtitle %}Live complaint statistics, triage queue, and system analytics{% endblock %}
+
+{% block content %}
+<div data-analytics-url="{{ url_for('admin.analytics_api') }}">
+  <!-- KPI Cards -->
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-xl">
+      {{ kpi_card("Total Complaints", stats.total, "bi-collection-fill", "icon-indigo", stats.last_30_days|string + " in last 30 days") }}
+    </div>
+    <div class="col-6 col-xl">
+      {{ kpi_card("Pending", stats.pending, "bi-hourglass-split", "icon-amber", "Awaiting review") }}
+    </div>
+    <div class="col-6 col-xl">
+      {{ kpi_card("In Progress", stats.in_progress, "bi-gear-wide-connected", "icon-sky", "Currently active") }}
+    </div>
+    <div class="col-6 col-xl">
+      {{ kpi_card("Resolved", stats.resolved, "bi-check-circle-fill", "icon-emerald", stats.resolution_rate|string + "% rate") }}
+    </div>
+    <div class="col-6 col-xl">
+      {{ kpi_card("Rejected", stats.rejected, "bi-x-circle-fill", "icon-rose", "Closed / invalid") }}
+    </div>
+  </div>
+
+  <!-- Charts Row -->
+  <div class="row g-4 mb-4">
+    <div class="col-lg-8">
+      <div class="surface-card h-100">
+        <div class="surface-card-header">
+          <div>
+            <h6 class="mb-0 fw-bold">Monthly Complaint Trends</h6>
+            <div class="text-muted small">Submitted vs. Resolved over the last 6 months</div>
+          </div>
+          <a href="{{ url_for('admin.analytics_page') }}" class="btn btn-sm btn-soft-primary rounded-pill px-3">Full Report</a>
+        </div>
+        <div class="surface-card-body">
+          <div class="chart-container">
+            <canvas id="monthlyTrendChart"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-4">
+      <div class="surface-card h-100">
+        <div class="surface-card-header">
+          <div>
+            <h6 class="mb-0 fw-bold">Status Breakdown</h6>
+            <div class="text-muted small">Live distribution across all tickets</div>
+          </div>
+        </div>
+        <div class="surface-card-body">
+          <div class="chart-container">
+            <canvas id="statusChart"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4 mb-4">
+    <div class="col-lg-7">
+      <div class="surface-card h-100">
+        <div class="surface-card-header">
+          <h6 class="mb-0 fw-bold">Complaints by Category</h6>
+        </div>
+        <div class="surface-card-body">
+          <div class="chart-container" style="height: 240px;">
+            <canvas id="categoryChart"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-5">
+      <div class="surface-card h-100">
+        <div class="surface-card-header">
+          <h6 class="mb-0 fw-bold">Complaints by Priority</h6>
+        </div>
+        <div class="surface-card-body">
+          <div class="chart-container" style="height: 240px;">
+            <canvas id="priorityChart"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Recent Complaints Table -->
+  <div class="surface-card">
+    <div class="surface-card-header">
+      <div>
+        <h6 class="mb-0 fw-bold">Recent Submissions</h6>
+        <div class="text-muted small">{{ stats.total_users }} registered users &middot; {{ stats.total_staff }} staff members &middot; Avg resolution: {{ stats.avg_resolution_hours }}h</div>
+      </div>
+      <a href="{{ url_for('admin.complaints') }}" class="btn btn-sm btn-primary rounded-pill px-3">Manage All</a>
+    </div>
+    <div class="table-responsive">
+      {% if recent_complaints %}
+        <table class="table table-modern">
+          <thead>
+            <tr>
+              <th>Ticket ID</th>
+              <th>Title</th>
+              <th>Submitted By</th>
+              <th>Category</th>
+              <th>Priority</th>
+              <th>Status</th>
+              <th>Assigned</th>
+              <th class="text-end">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for c in recent_complaints %}
+              <tr>
+                <td><span class="ticket-code">{{ c.ticket_id }}</span></td>
+                <td class="fw-semibold">{{ c.title }}</td>
+                <td class="small">{{ c.user.full_name }}</td>
+                <td class="small">{{ c.category }}</td>
+                <td>{{ priority_badge(c.priority) }}</td>
+                <td>{{ status_badge(c.status) }}</td>
+                <td class="small">{{ c.assigned_staff.user.full_name if c.assigned_staff else 'Unassigned' }}</td>
+                <td class="text-end">
+                  <a href="{{ url_for('admin.complaint_detail', complaint_id=c.id) }}" class="btn btn-sm btn-soft-primary rounded-pill px-3">Manage</a>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <div class="empty-state">
+          <i class="bi bi-inbox"></i>
+          <h6 class="fw-bold text-dark">No complaints in the database yet</h6>
+          <p class="small mb-0">Analytics and tables will populate automatically as users submit tickets.</p>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+  <script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% from "components/_status_badge.html" import status_badge %}
+{% from "components/_priority_badge.html" import priority_badge %}
+
+{% block title %}Ticket {{ complaint.ticket_id }}{% endblock %}
+{% block page_title %}Complaint Details{% endblock %}
+{% block page_subtitle %}Ticket {{ complaint.ticket_id }}{% endblock %}
+
+{% block content %}
+<div class="mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+  <a href="{{ url_for('user.complaints') }}" class="btn btn-sm btn-outline-secondary rounded-pill px-3">
+    <i class="bi bi-arrow-left me-1"></i>Back to My Complaints
+  </a>
+  <div class="d-flex gap-2">
+    <button type="button" class="btn btn-sm btn-light border rounded-pill px-3" data-copy-ticket="{{ complaint.ticket_id }}">
+      <i class="bi bi-clipboard me-1"></i>Copy Ticket ID
+    </button>
+    {% if complaint.status == 'Pending' %}
+      <a href="{{ url_for('user.edit_complaint', complaint_id=complaint.id) }}" class="btn btn-sm btn-soft-primary rounded-pill px-3">
+        <i class="bi bi-pencil me-1"></i>Edit
+      </a>
+      <form method="POST" action="{{ url_for('user.delete_complaint', complaint_id=complaint.id) }}" data-confirm="Withdraw this pending complaint? This action cannot be undone.">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-3">
+          <i class="bi bi-trash me-1"></i>Withdraw
+        </button>
+      </form>
+    {% endif %}
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-8">
+    <div class="surface-card mb-4">
+      <div class="surface-card-header">
+        <div>
+          <span class="ticket-code mb-2 d-inline-block">{{ complaint.ticket_id }}</span>
+          <h4 class="fw-bold mb-0">{{ complaint.title }}</h4>
+        </div>
+        <div class="d-flex gap-2">
+          {{ priority_badge(complaint.priority) }}
+          {{ status_badge(complaint.status) }}
+        </div>
+      </div>
+      <div class="surface-card-body">
+        <h6 class="text-muted small text-uppercase fw-bold">Description</h6>
+        <p class="mb-4" style="white-space: pre-line;">{{ complaint.description }}</p>
+
+        {% if complaint.admin_remarks %}
+          <div class="p-3 rounded-3 border bg-light">
+            <div class="fw-bold small text-primary mb-1"><i class="bi bi-chat-square-quote me-1"></i>Administrator Remarks</div>
+            <div class="small mb-0">{{ complaint.admin_remarks }}</div>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="surface-card">
+      <div class="surface-card-header">
+        <h6 class="mb-0 fw-bold"><i class="bi bi-clock-history text-primary me-2"></i>Complaint History Timeline</h6>
+        <span class="badge bg-light text-dark border">{{ complaint.updates|length }} updates</span>
+      </div>
+      <div class="surface-card-body">
+        {% if complaint.updates %}
+          <div class="timeline">
+            {% for u in complaint.updates %}
+              <div class="timeline-item">
+                <span class="timeline-dot {% if u.action == 'Resolved' %}dot-resolved{% elif u.action == 'Rejected' %}dot-rejected{% elif u.action == 'Assigned' %}dot-assigned{% elif u.action == 'Submitted' %}dot-pending{% endif %}"></span>
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+                  <div class="fw-bold small">
+                    {{ u.action }}
+                    {% if u.new_status and u.old_status != u.new_status %}
+                      <span class="text-muted fw-normal">→ {{ u.new_status }}</span>
+                    {% endif %}
+                  </div>
+                  <span class="text-muted" style="font-size: 0.76rem;">{{ u.created_at|fmt_dt }}</span>
+                </div>
+                <p class="small text-secondary mb-1">{{ u.remarks }}</p>
+                <div class="text-muted" style="font-size: 0.74rem;">
+                  By {{ u.updated_by.full_name if u.updated_by else 'System' }}
+                  {% if u.updated_by %}<span class="text-capitalize">({{ u.updated_by.role }})</span>{% endif %}
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="text-muted small mb-0">No history entries yet.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="surface-card">
+      <div class="surface-card-header">
+        <h6 class="mb-0 fw-bold">Ticket Summary</h6>
+      </div>
+      <div class="surface-card-body">
+        <dl class="row small mb-0 g-2">
+          <dt class="col-5 text-muted">Category</dt>
+          <dd class="col-7 fw-semibold">{{ complaint.category }}</dd>
+          <dt class="col-5 text-muted">Location</dt>
+          <dd class="col-7">{{ complaint.location or 'Not specified' }}</dd>
+          <dt class="col-5 text-muted">Submitted</dt>
+          <dd class="col-7">{{ complaint.created_at|fmt_dt }}</dd>
+          <dt class="col-5 text-muted">Last Updated</dt>
+          <dd class="col-7">{{ complaint.updated_at|fmt_dt }}</dd>
+          <dt class="col-5 text-muted">Assigned Staff</dt>
+          <dd class="col-7">
+            {% if complaint.assigned_staff %}
+              <div class="fw-semibold">{{ complaint.assigned_staff.user.full_name }}</div>
+              <div class="text-muted">{{ complaint.assigned_staff.specialization }}</div>
+            {% else %}
+              <span class="text-muted">Awaiting assignment</span>
+            {% endif %}
+          </dd>
+          {% if complaint.resolved_at %}
+            <dt class="col-5 text-muted">Resolved At</dt>
+            <dd class="col-7 text-success fw-semibold">{{ complaint.resolved_at|fmt_dt }}</dd>
+          {% endif %}
+        </dl>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

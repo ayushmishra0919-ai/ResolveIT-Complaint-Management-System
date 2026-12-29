@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% from "components/_status_badge.html" import status_badge %}
+{% from "components/_priority_badge.html" import priority_badge %}
+{% from "components/_pagination.html" import render_pagination %}
+
+{% block title %}All Complaints{% endblock %}
+{% block page_title %}All Complaints{% endblock %}
+{% block page_subtitle %}Search by ticket ID, filter, assign staff, and update statuses{% endblock %}
+
+{% block content %}
+<div class="surface-card mb-4">
+  <div class="surface-card-body">
+    <form method="GET" class="row g-2 align-items-end">
+      <div class="col-md-3">
+        <label class="form-label">Search Ticket / Keyword</label>
+        <input type="text" name="q" value="{{ filters.q }}" class="form-control" placeholder="RIT-2026-... or title">
+      </div>
+      <div class="col-md-2 col-6">
+        <label class="form-label">Category</label>
+        <select name="category" class="form-select">
+          <option value="">All</option>
+          {% for cat in categories %}
+            <option value="{{ cat }}" {% if filters.category == cat %}selected{% endif %}>{{ cat }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2 col-6">
+        <label class="form-label">Priority</label>
+        <select name="priority" class="form-select">
+          <option value="">All</option>
+          {% for pri in priorities %}
+            <option value="{{ pri }}" {% if filters.priority == pri %}selected{% endif %}>{{ pri }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2 col-6">
+        <label class="form-label">Status</label>
+        <select name="status" class="form-select">
+          <option value="">All</option>
+          {% for st in statuses %}
+            <option value="{{ st }}" {% if filters.status == st %}selected{% endif %}>{{ st }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2 col-6">
+        <label class="form-label">Assignment</label>
+        <select name="assigned" class="form-select">
+          <option value="">Anyone</option>
+          <option value="unassigned" {% if filters.assigned == 'unassigned' %}selected{% endif %}>Unassigned</option>
+          {% for st in staff_members %}
+            <option value="{{ st.id }}" {% if filters.assigned == st.id|string %}selected{% endif %}>{{ st.user.full_name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-1 d-flex gap-1">
+        <button type="submit" class="btn btn-primary w-100 rounded-pill" title="Apply filters"><i class="bi bi-funnel"></i></button>
+        <a href="{{ url_for('admin.complaints') }}" class="btn btn-light border rounded-pill" title="Reset"><i class="bi bi-arrow-counterclockwise"></i></a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="surface-card">
+  <div class="surface-card-header">
+    <span class="fw-bold">Showing {{ complaints|length }} of {{ pagination.total }} complaints</span>
+  </div>
+  <div class="table-responsive">
+    {% if complaints %}
+      <table class="table table-modern">
+        <thead>
+          <tr>
+            <th>Ticket ID</th>
+            <th>Complaint</th>
+            <th>User</th>
+            <th>Category</th>
+            <th>Priority</th>
+            <th>Status</th>
+            <th>Assigned Staff</th>
+            <th>Submitted</th>
+            <th class="text-end">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in complaints %}
+            <tr>
+              <td><span class="ticket-code">{{ c.ticket_id }}</span></td>
+              <td>
+                <div class="fw-semibold">{{ c.title }}</div>
+                {% if c.location %}<div class="text-muted small"><i class="bi bi-geo-alt me-1"></i>{{ c.location }}</div>{% endif %}
+              </td>
+              <td class="small">{{ c.user.full_name }}</td>
+              <td class="small">{{ c.category }}</td>
+              <td>{{ priority_badge(c.priority) }}</td>
+              <td>{{ status_badge(c.status) }}</td>
+              <td class="small">
+                {% if c.assigned_staff %}
+                  <span class="fw-semibold">{{ c.assigned_staff.user.full_name }}</span>
+                {% else %}
+                  <span class="text-muted fst-italic">Unassigned</span>
+                {% endif %}
+              </td>
+              <td class="text-muted small text-nowrap">{{ c.created_at|fmt_dt('%d %b %Y') }}</td>
+              <td class="text-end">
+                <a href="{{ url_for('admin.complaint_detail', complaint_id=c.id) }}" class="btn btn-sm btn-soft-primary rounded-pill px-3">Manage</a>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <div class="empty-state">
+        <i class="bi bi-search"></i>
+        <h6 class="fw-bold text-dark">No complaints match your criteria</h6>
+        <p class="small mb-0">Try clearing filters or searching with a different keyword.</p>
+      </div>
+    {% endif %}
+  </div>
+  {% if pagination.pages > 1 %}
+    <div class="px-3 pb-3">
+      {{ render_pagination(pagination, 'admin.complaints', filters) }}
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

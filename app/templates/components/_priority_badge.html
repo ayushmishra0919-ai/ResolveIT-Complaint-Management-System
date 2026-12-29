@@ -1,0 +1,9 @@
+{% macro priority_badge(priority) %}
+  {% set slug = priority|lower %}
+  <span class="pill-badge priority-{{ slug }}">
+    {% if priority == 'High' %}<i class="bi bi-arrow-up-circle-fill"></i>
+    {% elif priority == 'Medium' %}<i class="bi bi-dash-circle-fill"></i>
+    {% else %}<i class="bi bi-arrow-down-circle-fill"></i>{% endif %}
+    {{ priority }}
+  </span>
+{% endmacro %}

@@ -546,3 +546,35 @@ a {
   margin-bottom: 0.75rem;
   display: block;
 }
+
+/* ---------------- Notifications & Attachments ---------------- */
+.notif-bell-btn {
+  width: 38px;
+  height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.notif-dropdown {
+  width: 330px;
+  max-width: 92vw;
+  overflow: hidden;
+}
+
+.notif-list {
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.attachment-thumb {
+  height: 150px;
+  object-fit: cover;
+  background: #f1f5f9;
+}
+
+.input-group > .btn[data-toggle-password] {
+  border-color: #cbd5e1;
+  border-top-right-radius: 10px;
+  border-bottom-right-radius: 10px;
+}

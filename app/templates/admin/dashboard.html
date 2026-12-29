@@ -11,20 +11,23 @@
 <div data-analytics-url="{{ url_for('admin.analytics_api') }}">
   <!-- KPI Cards -->
   <div class="row g-3 mb-4">
-    <div class="col-6 col-xl">
-      {{ kpi_card("Total Complaints", stats.total, "bi-collection-fill", "icon-indigo", stats.last_30_days|string + " in last 30 days") }}
+    <div class="col-6 col-md-4 col-xl-2">
+      {{ kpi_card("Total", stats.total, "bi-collection-fill", "icon-indigo", stats.last_30_days|string + " in 30d") }}
     </div>
-    <div class="col-6 col-xl">
+    <div class="col-6 col-md-4 col-xl-2">
       {{ kpi_card("Pending", stats.pending, "bi-hourglass-split", "icon-amber", "Awaiting review") }}
     </div>
-    <div class="col-6 col-xl">
+    <div class="col-6 col-md-4 col-xl-2">
       {{ kpi_card("In Progress", stats.in_progress, "bi-gear-wide-connected", "icon-sky", "Currently active") }}
     </div>
-    <div class="col-6 col-xl">
+    <div class="col-6 col-md-4 col-xl-2">
       {{ kpi_card("Resolved", stats.resolved, "bi-check-circle-fill", "icon-emerald", stats.resolution_rate|string + "% rate") }}
     </div>
-    <div class="col-6 col-xl">
-      {{ kpi_card("Rejected", stats.rejected, "bi-x-circle-fill", "icon-rose", "Closed / invalid") }}
+    <div class="col-6 col-md-4 col-xl-2">
+      {{ kpi_card("Overdue", stats.overdue, "bi-alarm-fill", "icon-rose", stats.escalated|string + " escalated") }}
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+      {{ kpi_card("Avg Resolution", stats.avg_resolution_hours|string + "h", "bi-stopwatch-fill", "icon-slate", (stats.avg_rating|string + "★ avg (" + stats.total_feedback|string + ")") if stats.total_feedback else "No ratings yet") }}
     </div>
   </div>
 
@@ -89,6 +92,56 @@
       </div>
     </div>
   </div>
+
+  <!-- Staff Performance Snapshot -->
+  {% if analytics.staff_performance %}
+    <div class="surface-card mb-4">
+      <div class="surface-card-header">
+        <div>
+          <h6 class="mb-0 fw-bold"><i class="bi bi-award text-primary me-2"></i>Staff Performance Overview</h6>
+          <div class="text-muted small">Live workload, overdue counts, and user ratings</div>
+        </div>
+        <a href="{{ url_for('admin.analytics_page') }}" class="btn btn-sm btn-outline-secondary rounded-pill px-3">Full Analytics</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-modern">
+          <thead>
+            <tr>
+              <th>Staff Member</th>
+              <th>Specialization</th>
+              <th>Assigned</th>
+              <th>Active</th>
+              <th>Overdue</th>
+              <th>Resolved</th>
+              <th>Avg Rating</th>
+              <th style="width: 170px;">Rate</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in analytics.staff_performance %}
+              <tr>
+                <td class="fw-semibold">{{ row.name }} <span class="text-muted small">({{ row.employee_code }})</span></td>
+                <td class="small">{{ row.specialization }}</td>
+                <td>{{ row.assigned }}</td>
+                <td>{{ row.active }}</td>
+                <td class="{{ 'text-danger fw-bold' if row.overdue > 0 else 'text-muted' }}">{{ row.overdue }}</td>
+                <td class="text-success fw-semibold">{{ row.resolved }}</td>
+                <td class="small">{{ (row.avg_rating|string + ' ★') if row.avg_rating else '—' }}</td>
+                <td>
+                  <div class="d-flex align-items-center gap-2">
+                    <div class="progress flex-grow-1" style="height: 7px;">
+                      <div class="progress-bar bg-success" style="width: {{ row.rate }}%;"></div>
+                    </div>
+                    <span class="small fw-semibold">{{ row.rate }}%</span>
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  {% endif %}
 
   <!-- Recent Complaints Table -->
   <div class="surface-card">

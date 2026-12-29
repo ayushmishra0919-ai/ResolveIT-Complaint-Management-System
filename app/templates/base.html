@@ -66,6 +66,12 @@
         {% endif %}
 
         <div class="sidebar-section-label">Account</div>
+        <a href="{{ url_for('notifications.index') }}" class="sidebar-link {% if request.endpoint == 'notifications.index' %}active{% endif %}">
+          <i class="bi bi-bell-fill"></i> Notifications
+          {% if unread_notifications_count > 0 %}
+            <span class="badge bg-danger rounded-pill ms-auto">{{ unread_notifications_count }}</span>
+          {% endif %}
+        </a>
         <a href="{{ url_for('auth.profile') }}" class="sidebar-link {% if request.endpoint == 'auth.profile' %}active{% endif %}">
           <i class="bi bi-person-circle"></i> Profile &amp; Security
         </a>
@@ -102,13 +108,54 @@
             <div class="text-muted small d-none d-sm-block">{% block page_subtitle %}Smart Complaint &amp; Issue Management{% endblock %}</div>
           </div>
         </div>
-        <div class="d-flex align-items-center gap-3">
+        <div class="d-flex align-items-center gap-2 gap-sm-3">
           {% if current_user.is_regular_user %}
             <a href="{{ url_for('user.submit_complaint') }}" class="btn btn-primary btn-sm px-3 rounded-pill d-none d-sm-inline-flex align-items-center gap-1">
               <i class="bi bi-plus-lg"></i> Submit Complaint
             </a>
           {% endif %}
-          <span class="pill-badge role-{{ current_user.role }} text-capitalize">
+          <!-- Notification Bell Dropdown -->
+          <div class="dropdown">
+            <button class="btn btn-light btn-sm border rounded-circle position-relative notif-bell-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Notifications">
+              <i class="bi bi-bell fs-6"></i>
+              {% if unread_notifications_count > 0 %}
+                <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" style="font-size: 0.62rem;">
+                  {{ '9+' if unread_notifications_count > 9 else unread_notifications_count }}
+                </span>
+              {% endif %}
+            </button>
+            <div class="dropdown-menu dropdown-menu-end shadow border-0 rounded-4 p-0 notif-dropdown">
+              <div class="px-3 py-2 border-bottom d-flex align-items-center justify-content-between">
+                <span class="fw-bold small">Notifications</span>
+                {% if unread_notifications_count > 0 %}
+                  <form method="POST" action="{{ url_for('notifications.mark_all_read') }}" class="m-0">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-link btn-sm p-0 text-decoration-none small">Mark all read</button>
+                  </form>
+                {% endif %}
+              </div>
+              <div class="notif-list">
+                {% if recent_notifications %}
+                  {% for n in recent_notifications %}
+                    <a href="{{ url_for('notifications.open_notification', notification_id=n.id) }}" class="dropdown-item px-3 py-2 border-bottom text-wrap {% if not n.is_read %}bg-primary-subtle bg-opacity-25{% endif %}">
+                      <div class="d-flex justify-content-between align-items-start gap-2">
+                        <span class="fw-semibold small text-dark">{{ n.title }}</span>
+                        {% if not n.is_read %}<span class="pill-dot bg-primary mt-1 flex-shrink-0"></span>{% endif %}
+                      </div>
+                      <div class="text-muted small text-truncate">{{ n.message }}</div>
+                      <div class="text-secondary" style="font-size: 0.7rem;">{{ n.created_at|fmt_dt('%d %b, %I:%M %p') }}</div>
+                    </a>
+                  {% endfor %}
+                {% else %}
+                  <div class="text-center text-muted small py-4 px-3">No notifications yet.</div>
+                {% endif %}
+              </div>
+              <a href="{{ url_for('notifications.index') }}" class="dropdown-item text-center small fw-semibold text-primary py-2 rounded-bottom-4">
+                View All Notifications
+              </a>
+            </div>
+          </div>
+          <span class="pill-badge role-{{ current_user.role }} text-capitalize d-none d-sm-inline-flex">
             <i class="bi bi-shield-check"></i> {{ current_user.role }}
           </span>
         </div>

@@ -20,7 +20,7 @@
             <div class="text-muted small">Member since {{ current_user.created_at|fmt_dt('%d %b %Y') }}</div>
           </div>
         </div>
-        <form method="POST" novalidate>
+        <form method="POST" novalidate data-loading-form>
           {{ profile_form.hidden_tag() }}
           <input type="hidden" name="submit_profile" value="1">
           <div class="mb-3">
@@ -38,7 +38,7 @@
             {{ profile_form.phone(class="form-control" + (" is-invalid" if profile_form.phone.errors else "")) }}
             {% for err in profile_form.phone.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
           </div>
-          <button type="submit" class="btn btn-primary rounded-pill px-4">
+          <button type="submit" class="btn btn-primary rounded-pill px-4" data-loading-text="Saving...">
             <i class="bi bi-check2-circle me-1"></i> Save Profile
           </button>
         </form>
@@ -52,25 +52,46 @@
         <h6 class="mb-0 fw-bold"><i class="bi bi-key-fill text-warning me-2"></i>Change Password</h6>
       </div>
       <div class="surface-card-body">
-        <form method="POST" novalidate>
+        <form method="POST" novalidate data-loading-form>
           {{ password_form.hidden_tag() }}
           <input type="hidden" name="submit_password" value="1">
           <div class="mb-3">
             {{ password_form.current_password.label(class="form-label") }}
-            {{ password_form.current_password(class="form-control" + (" is-invalid" if password_form.current_password.errors else "")) }}
-            {% for err in password_form.current_password.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+            <div class="input-group">
+              {{ password_form.current_password(class="form-control" + (" is-invalid" if password_form.current_password.errors else "")) }}
+              <button class="btn btn-outline-secondary" type="button" data-toggle-password aria-label="Show password">
+                <i class="bi bi-eye"></i>
+              </button>
+              {% for err in password_form.current_password.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+            </div>
           </div>
           <div class="mb-3">
             {{ password_form.new_password.label(class="form-label") }}
-            {{ password_form.new_password(class="form-control" + (" is-invalid" if password_form.new_password.errors else ""), placeholder="Min. 8 characters") }}
-            {% for err in password_form.new_password.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+            <div class="input-group">
+              {{ password_form.new_password(class="form-control" + (" is-invalid" if password_form.new_password.errors else ""), placeholder="Min. 8 chars with A-Z, a-z, 0-9 & symbol", **{"data-strength-input": "profileStrength"}) }}
+              <button class="btn btn-outline-secondary" type="button" data-toggle-password aria-label="Show password">
+                <i class="bi bi-eye"></i>
+              </button>
+              {% for err in password_form.new_password.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="mt-2">
+              <div class="progress" style="height: 6px;">
+                <div class="progress-bar bg-danger" id="profileStrength" style="width: 0%;"></div>
+              </div>
+              <div class="form-text small" id="profileStrengthLabel">Requires 8+ chars, uppercase, lowercase, number, and symbol.</div>
+            </div>
           </div>
           <div class="mb-4">
             {{ password_form.confirm_new_password.label(class="form-label") }}
-            {{ password_form.confirm_new_password(class="form-control" + (" is-invalid" if password_form.confirm_new_password.errors else "")) }}
-            {% for err in password_form.confirm_new_password.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+            <div class="input-group">
+              {{ password_form.confirm_new_password(class="form-control" + (" is-invalid" if password_form.confirm_new_password.errors else "")) }}
+              <button class="btn btn-outline-secondary" type="button" data-toggle-password aria-label="Show password">
+                <i class="bi bi-eye"></i>
+              </button>
+              {% for err in password_form.confirm_new_password.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+            </div>
           </div>
-          <button type="submit" class="btn btn-dark rounded-pill px-4">
+          <button type="submit" class="btn btn-dark rounded-pill px-4" data-loading-text="Updating...">
             <i class="bi bi-shield-lock me-1"></i> Update Password
           </button>
         </form>

@@ -5,16 +5,15 @@ from flask_login import current_user
 
 from app.decorators import staff_required
 from app.extensions import db
-from app.forms import StaffComplaintUpdateForm
+from app.forms import ComplaintCommentForm, StaffComplaintUpdateForm
 from app.models import CATEGORIES, PRIORITIES, STATUSES, Complaint
-from app.services.analytics import get_status_counts
+from app.services.analytics import get_staff_analytics
 from app.services.complaints import apply_staff_update, filter_complaints_query
 
 staff_bp = Blueprint("staff", __name__, url_prefix="/staff")
 
 
 def _require_staff_profile():
-    """Ensure the authenticated staff user has an associated Staff record."""
     if not current_user.staff_profile:
         abort(403)
     return current_user.staff_profile
@@ -24,11 +23,18 @@ def _require_staff_profile():
 @staff_required
 def dashboard():
     staff_profile = _require_staff_profile()
-    stats = get_status_counts(staff_id=staff_profile.id)
+    stats = get_staff_analytics(staff_profile.id)
     assigned_complaints = (
         Complaint.query.filter_by(assigned_staff_id=staff_profile.id)
-        .order_by(Complaint.updated_at.desc())
+        .order_by(Complaint.is_escalated.desc(), Complaint.updated_at.desc())
         .limit(8)
+        .all()
+    )
+    high_priority_tickets = (
+        Complaint.query.filter_by(assigned_staff_id=staff_profile.id, priority="High")
+        .filter(Complaint.status.in_(("Pending", "In Progress")))
+        .order_by(Complaint.due_at.asc(), Complaint.created_at.asc())
+        .limit(5)
         .all()
     )
     return render_template(
@@ -36,6 +42,7 @@ def dashboard():
         staff_profile=staff_profile,
         stats=stats,
         assigned_complaints=assigned_complaints,
+        high_priority_tickets=high_priority_tickets,
     )
 
 
@@ -47,6 +54,8 @@ def complaints():
     category = request.args.get("category", "").strip()
     priority = request.args.get("priority", "").strip()
     status = request.args.get("status", "").strip()
+    flag = request.args.get("flag", "").strip()
+    sort = request.args.get("sort", "updated").strip()
     page = request.args.get("page", 1, type=int)
 
     query = Complaint.query.filter_by(assigned_staff_id=staff_profile.id)
@@ -56,8 +65,10 @@ def complaints():
         category=category,
         priority=priority,
         status=status,
+        flag=flag,
+        sort=sort,
     )
-    pagination = query.order_by(Complaint.updated_at.desc()).paginate(
+    pagination = query.paginate(
         page=page,
         per_page=current_app.config["ITEMS_PER_PAGE"],
         error_out=False,
@@ -75,6 +86,8 @@ def complaints():
             "category": category,
             "priority": priority,
             "status": status,
+            "flag": flag,
+            "sort": sort,
         },
     )
 
@@ -86,7 +99,6 @@ def complaint_detail(complaint_id: int):
     complaint = db.session.get(Complaint, complaint_id)
     if not complaint:
         abort(404)
-    # Strictly forbid staff from inspecting complaints assigned to others or unassigned
     if complaint.assigned_staff_id != staff_profile.id:
         abort(403)
 
@@ -115,4 +127,6 @@ def complaint_detail(complaint_id: int):
         staff_profile=staff_profile,
         complaint=complaint,
         form=form,
+        visible_comments=complaint.comments,
+        comment_form=ComplaintCommentForm(),
     )

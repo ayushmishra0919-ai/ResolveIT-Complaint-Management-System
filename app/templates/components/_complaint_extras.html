@@ -1,0 +1,204 @@
+{# Reusable Attachments, Comments, Escalation, Reopen & Feedback panels #}
+
+{% macro render_status_flags(complaint) %}
+  {% if complaint.is_escalated %}
+    <span class="pill-badge status-rejected"><i class="bi bi-arrow-up-square-fill"></i>Escalated</span>
+  {% endif %}
+  {% if complaint.is_overdue %}
+    <span class="pill-badge status-pending"><i class="bi bi-alarm-fill"></i>Overdue</span>
+  {% endif %}
+  {% if complaint.reopened_count and complaint.reopened_count > 0 %}
+    <span class="pill-badge status-in-progress"><i class="bi bi-arrow-repeat"></i>Reopened ({{ complaint.reopened_count }})</span>
+  {% endif %}
+{% endmacro %}
+
+{% macro render_attachments(complaint) %}
+<div class="surface-card mt-4">
+  <div class="surface-card-header">
+    <h6 class="mb-0 fw-bold"><i class="bi bi-paperclip text-primary me-2"></i>Attachments &amp; Evidence</h6>
+    <span class="badge bg-light text-dark border">{{ complaint.attachments|length }}</span>
+  </div>
+  <div class="surface-card-body">
+    {% if complaint.attachments %}
+      <div class="row g-3 mb-3">
+        {% for att in complaint.attachments %}
+          <div class="col-sm-6">
+            <div class="border rounded-3 p-2 h-100 d-flex flex-column justify-content-between bg-light">
+              {% if att.is_image %}
+                <a href="{{ url_for('tickets.download_attachment', complaint_id=complaint.id, attachment_id=att.id) }}" target="_blank" class="d-block mb-2">
+                  <img src="{{ url_for('tickets.download_attachment', complaint_id=complaint.id, attachment_id=att.id) }}" alt="{{ att.original_filename }}" class="img-fluid rounded-2 attachment-thumb w-100">
+                </a>
+              {% else %}
+                <div class="p-3 text-center text-muted mb-2 bg-white rounded-2 border">
+                  <i class="bi bi-file-earmark-text fs-2 text-primary"></i>
+                </div>
+              {% endif %}
+              <div class="d-flex align-items-center justify-content-between gap-2">
+                <div class="overflow-hidden">
+                  <div class="small fw-semibold text-truncate">{{ att.original_filename }}</div>
+                  <div class="text-muted" style="font-size: 0.7rem;">{{ att.human_size }} &middot; {{ att.created_at|fmt_dt('%d %b %Y') }}</div>
+                </div>
+                <a href="{{ url_for('tickets.download_attachment', complaint_id=complaint.id, attachment_id=att.id) }}" class="btn btn-sm btn-soft-primary rounded-pill flex-shrink-0" title="Open / Download">
+                  <i class="bi bi-download"></i>
+                </a>
+              </div>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="text-muted small mb-3">No files attached yet.</p>
+    {% endif %}
+
+    <form method="POST" action="{{ url_for('tickets.upload_attachment', complaint_id=complaint.id) }}" enctype="multipart/form-data" class="border-top pt-3" data-loading-form>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="form-label small mb-1">Upload Screenshot or Document (max 5 MB)</label>
+      <div class="input-group input-group-sm">
+        <input type="file" name="attachment" class="form-control" accept=".png,.jpg,.jpeg,.gif,.webp,.pdf,.txt,.doc,.docx" required>
+        <button type="submit" class="btn btn-primary px-3" data-loading-text="Uploading...">
+          <i class="bi bi-upload me-1"></i>Upload
+        </button>
+      </div>
+      <div class="form-text" style="font-size: 0.72rem;">Allowed: PNG, JPG, GIF, WEBP, PDF, TXT, DOC, DOCX</div>
+    </form>
+  </div>
+</div>
+{% endmacro %}
+
+{% macro render_comments(complaint, comments, comment_form, allow_internal=False) %}
+<div class="surface-card mt-4">
+  <div class="surface-card-header">
+    <h6 class="mb-0 fw-bold"><i class="bi bi-chat-left-text-fill text-primary me-2"></i>Communication Thread</h6>
+    <span class="badge bg-light text-dark border">{{ comments|length }} message{{ '' if comments|length == 1 else 's' }}</span>
+  </div>
+  <div class="surface-card-body">
+    {% if comments %}
+      <div class="d-flex flex-column gap-3 mb-4">
+        {% for cm in comments %}
+          <div class="p-3 rounded-3 border {% if cm.is_internal %}bg-warning-subtle border-warning-subtle{% else %}bg-light{% endif %}">
+            <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+              <div class="d-flex align-items-center gap-2">
+                <span class="fw-bold small">{{ cm.author.full_name if cm.author else 'Deleted User' }}</span>
+                {% if cm.author %}
+                  <span class="pill-badge role-{{ cm.author.role }} text-capitalize py-0 px-2" style="font-size: 0.68rem;">{{ cm.author.role }}</span>
+                {% endif %}
+                {% if cm.is_internal %}
+                  <span class="badge bg-warning text-dark" style="font-size: 0.65rem;"><i class="bi bi-lock-fill me-1"></i>Internal</span>
+                {% endif %}
+              </div>
+              <span class="text-muted" style="font-size: 0.74rem;">{{ cm.created_at|fmt_dt }}</span>
+            </div>
+            <div class="small mb-0" style="white-space: pre-line;">{{ cm.body }}</div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="text-muted small mb-3">No comments yet. Start a conversation below.</p>
+    {% endif %}
+
+    <form method="POST" action="{{ url_for('tickets.post_comment', complaint_id=complaint.id) }}" class="border-top pt-3" data-loading-form>
+      {{ comment_form.hidden_tag() }}
+      <div class="mb-2">
+        {{ comment_form.body(class="form-control", rows="3", placeholder="Write an update, question, or clarification...", required=True) }}
+      </div>
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+        {% if allow_internal %}
+          <div class="form-check m-0">
+            {{ comment_form.is_internal(class="form-check-input") }}
+            {{ comment_form.is_internal.label(class="form-check-label small text-muted") }}
+          </div>
+        {% else %}
+          <span></span>
+        {% endif %}
+        <button type="submit" class="btn btn-sm btn-primary rounded-pill px-4" data-loading-text="Posting...">
+          <i class="bi bi-send me-1"></i>Post Comment
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endmacro %}
+
+{% macro render_ticket_actions(complaint, allow_escalate=False, allow_reopen=False) %}
+  {% if allow_escalate and complaint.status in ('Pending', 'In Progress') and not complaint.is_escalated %}
+    <div class="surface-card mt-4 border-warning-subtle">
+      <div class="surface-card-header bg-warning-subtle bg-opacity-25">
+        <h6 class="mb-0 fw-bold text-warning-emphasis"><i class="bi bi-exclamation-triangle-fill me-2"></i>Escalate Issue</h6>
+      </div>
+      <div class="surface-card-body">
+        <p class="small text-muted mb-2">Urgent or delayed? Escalate this ticket to High priority and alert administrators.</p>
+        <form method="POST" action="{{ url_for('tickets.escalate', complaint_id=complaint.id) }}" data-loading-form>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <textarea name="reason" rows="2" class="form-control form-control-sm mb-2" placeholder="Why does this require urgent escalation?" required minlength="5"></textarea>
+          <button type="submit" class="btn btn-sm btn-warning rounded-pill w-100 fw-semibold" data-loading-text="Escalating...">
+            <i class="bi bi-arrow-up-circle me-1"></i>Escalate to High Priority
+          </button>
+        </form>
+      </div>
+    </div>
+  {% endif %}
+
+  {% if allow_reopen and complaint.status in ('Resolved', 'Rejected') %}
+    <div class="surface-card mt-4">
+      <div class="surface-card-header">
+        <h6 class="mb-0 fw-bold"><i class="bi bi-arrow-counterclockwise text-primary me-2"></i>Reopen Complaint</h6>
+      </div>
+      <div class="surface-card-body">
+        <p class="small text-muted mb-2">Issue not fully resolved? Reopen this ticket for further follow-up.</p>
+        <form method="POST" action="{{ url_for('tickets.reopen', complaint_id=complaint.id) }}" data-loading-form>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <textarea name="reason" rows="2" class="form-control form-control-sm mb-2" placeholder="Explain why this ticket should be reopened..." required minlength="5"></textarea>
+          <button type="submit" class="btn btn-sm btn-outline-primary rounded-pill w-100 fw-semibold" data-loading-text="Reopening...">
+            <i class="bi bi-arrow-repeat me-1"></i>Reopen Ticket
+          </button>
+        </form>
+      </div>
+    </div>
+  {% endif %}
+{% endmacro %}
+
+{% macro render_feedback_card(complaint, feedback_form=None, can_submit=False) %}
+  {% if complaint.status == 'Resolved' %}
+    <div class="surface-card mt-4">
+      <div class="surface-card-header">
+        <h6 class="mb-0 fw-bold"><i class="bi bi-star-fill text-warning me-2"></i>Resolution Feedback</h6>
+      </div>
+      <div class="surface-card-body">
+        {% if complaint.feedback and not can_submit %}
+          <div class="mb-1">
+            {% for i in range(1, 6) %}
+              <i class="bi {{ 'bi-star-fill text-warning' if i <= complaint.feedback.rating else 'bi-star text-muted' }}"></i>
+            {% endfor %}
+            <span class="fw-bold small ms-1">{{ complaint.feedback.rating }}/5</span>
+          </div>
+          {% if complaint.feedback.comment %}
+            <p class="small text-secondary mb-1">{{ complaint.feedback.comment }}</p>
+          {% endif %}
+          <div class="text-muted" style="font-size: 0.72rem;">Submitted {{ complaint.feedback.created_at|fmt_dt }}</div>
+        {% elif can_submit and feedback_form %}
+          {% if complaint.feedback %}
+            <div class="alert alert-success py-2 small mb-3">
+              You rated this resolution <strong>{{ complaint.feedback.rating }}/5</strong>. You can update your rating below.
+            </div>
+          {% endif %}
+          <form method="POST" action="{{ url_for('tickets.feedback', complaint_id=complaint.id) }}" data-loading-form>
+            {{ feedback_form.hidden_tag() }}
+            <div class="mb-2">
+              {{ feedback_form.rating.label(class="form-label small") }}
+              {{ feedback_form.rating(class="form-select form-select-sm") }}
+            </div>
+            <div class="mb-3">
+              {{ feedback_form.comment.label(class="form-label small") }}
+              {{ feedback_form.comment(class="form-control form-control-sm", rows="2", placeholder="Share your experience with the resolution...") }}
+            </div>
+            <button type="submit" class="btn btn-sm btn-success rounded-pill w-100 fw-semibold" data-loading-text="Submitting...">
+              <i class="bi bi-check2-circle me-1"></i>{{ 'Update Feedback' if complaint.feedback else 'Submit Feedback' }}
+            </button>
+          </form>
+        {% else %}
+          <p class="text-muted small mb-0">No feedback submitted by the reporter yet.</p>
+        {% endif %}
+      </div>
+    </div>
+  {% endif %}
+{% endmacro %}

@@ -2,6 +2,7 @@
 {% from "components/_kpi_card.html" import kpi_card %}
 {% from "components/_status_badge.html" import status_badge %}
 {% from "components/_priority_badge.html" import priority_badge %}
+{% from "components/_complaint_extras.html" import render_status_flags %}
 
 {% block title %}Staff Dashboard{% endblock %}
 {% block page_title %}Staff Workspace{% endblock %}
@@ -9,19 +10,60 @@
 
 {% block content %}
 <div class="row g-3 mb-4">
-  <div class="col-6 col-xl-3">
-    {{ kpi_card("Assigned to Me", stats.total, "bi-clipboard2-fill", "icon-indigo") }}
+  <div class="col-6 col-md-4 col-xl-2">
+    {{ kpi_card("Assigned", stats.total, "bi-clipboard2-fill", "icon-indigo") }}
   </div>
-  <div class="col-6 col-xl-3">
-    {{ kpi_card("Pending Start", stats.pending, "bi-hourglass-split", "icon-amber") }}
+  <div class="col-6 col-md-4 col-xl-2">
+    {{ kpi_card("High Priority", stats.high_priority_open, "bi-exclamation-diamond-fill", "icon-rose", "Open urgent") }}
   </div>
-  <div class="col-6 col-xl-3">
+  <div class="col-6 col-md-4 col-xl-2">
+    {{ kpi_card("Overdue", stats.overdue, "bi-alarm-fill", "icon-amber", "Past SLA target") }}
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
     {{ kpi_card("In Progress", stats.in_progress, "bi-wrench-adjustable", "icon-sky") }}
   </div>
-  <div class="col-6 col-xl-3">
-    {{ kpi_card("Resolved", stats.resolved, "bi-check-circle-fill", "icon-emerald", stats.resolution_rate|string + "% completed") }}
+  <div class="col-6 col-md-4 col-xl-2">
+    {{ kpi_card("Resolved", stats.resolved, "bi-check-circle-fill", "icon-emerald", stats.resolution_rate|string + "% done") }}
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    {{ kpi_card("Avg Rating", (stats.avg_rating|string + "★") if stats.total_ratings else "—", "bi-star-fill", "icon-slate", (stats.avg_resolution_hours|string + "h avg time")) }}
   </div>
 </div>
+
+{% if high_priority_tickets %}
+  <div class="surface-card mb-4 border-danger-subtle">
+    <div class="surface-card-header bg-danger-subtle bg-opacity-25">
+      <h6 class="mb-0 fw-bold text-danger-emphasis"><i class="bi bi-fire me-2"></i>Urgent High-Priority Queue</h6>
+      <a href="{{ url_for('staff.complaints', priority='High') }}" class="btn btn-sm btn-outline-danger rounded-pill px-3">View All High</a>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-modern">
+        <thead>
+          <tr>
+            <th>Ticket</th>
+            <th>Title</th>
+            <th>Status</th>
+            <th>SLA Target</th>
+            <th class="text-end">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in high_priority_tickets %}
+            <tr>
+              <td><span class="ticket-code">{{ c.ticket_id }}</span></td>
+              <td class="fw-semibold">{{ c.title }} {{ render_status_flags(c) }}</td>
+              <td>{{ status_badge(c.status) }}</td>
+              <td class="small {% if c.is_overdue %}text-danger fw-bold{% endif %}">{{ c.effective_due_at|fmt_dt('%d %b, %I:%M %p') }}</td>
+              <td class="text-end">
+                <a href="{{ url_for('staff.complaint_detail', complaint_id=c.id) }}" class="btn btn-sm btn-danger rounded-pill px-3">Handle</a>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endif %}
 
 <div class="surface-card">
   <div class="surface-card-header">
@@ -51,7 +93,10 @@
               <td><span class="ticket-code">{{ c.ticket_id }}</span></td>
               <td>
                 <div class="fw-semibold">{{ c.title }}</div>
-                {% if c.location %}<div class="text-muted small"><i class="bi bi-geo-alt me-1"></i>{{ c.location }}</div>{% endif %}
+                <div class="d-flex flex-wrap align-items-center gap-1 mt-1">
+                  {% if c.location %}<span class="text-muted small"><i class="bi bi-geo-alt me-1"></i>{{ c.location }}</span>{% endif %}
+                  {{ render_status_flags(c) }}
+                </div>
               </td>
               <td class="small">{{ c.category }}</td>
               <td>{{ priority_badge(c.priority) }}</td>

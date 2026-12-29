@@ -42,9 +42,27 @@
           {% endfor %}
         </select>
       </div>
-      <div class="col-md-2 col-6 d-flex gap-2">
-        <button type="submit" class="btn btn-primary w-100 rounded-pill">Filter</button>
-        <a href="{{ url_for('staff.complaints') }}" class="btn btn-light border rounded-pill"><i class="bi bi-arrow-counterclockwise"></i></a>
+      <div class="col-md-2 col-6">
+        <label class="form-label">SLA Flag</label>
+        <select name="flag" class="form-select">
+          <option value="">All</option>
+          <option value="overdue" {% if filters.flag == 'overdue' %}selected{% endif %}>Overdue</option>
+          <option value="escalated" {% if filters.flag == 'escalated' %}selected{% endif %}>Escalated</option>
+        </select>
+      </div>
+      <div class="col-md-2 col-6">
+        <label class="form-label">Sort By</label>
+        <select name="sort" class="form-select">
+          <option value="updated" {% if filters.sort == 'updated' %}selected{% endif %}>Recently Updated</option>
+          <option value="priority_high" {% if filters.sort == 'priority_high' %}selected{% endif %}>Priority (High → Low)</option>
+          <option value="due_soon" {% if filters.sort == 'due_soon' %}selected{% endif %}>SLA Due Soon</option>
+          <option value="newest" {% if filters.sort == 'newest' %}selected{% endif %}>Newest First</option>
+          <option value="oldest" {% if filters.sort == 'oldest' %}selected{% endif %}>Oldest First</option>
+        </select>
+      </div>
+      <div class="col-md-8 col-12 d-flex justify-content-end gap-2 mt-2">
+        <a href="{{ url_for('staff.complaints') }}" class="btn btn-light border rounded-pill px-3"><i class="bi bi-arrow-counterclockwise me-1"></i>Reset</a>
+        <button type="submit" class="btn btn-primary rounded-pill px-4"><i class="bi bi-funnel me-1"></i>Apply Filters</button>
       </div>
     </form>
   </div>

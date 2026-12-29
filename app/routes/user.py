@@ -5,10 +5,11 @@ from flask_login import current_user
 
 from app.decorators import user_required
 from app.extensions import db
-from app.forms import ComplaintForm
+from app.forms import ComplaintCommentForm, ComplaintFeedbackForm, ComplaintForm
 from app.models import CATEGORIES, PRIORITIES, STATUSES, Complaint
 from app.services.analytics import get_status_counts
 from app.services.complaints import create_complaint, filter_complaints_query, log_complaint_update
+from app.services.uploads import save_attachment
 
 user_bp = Blueprint("user", __name__, url_prefix="/user")
 
@@ -37,6 +38,8 @@ def complaints():
     category = request.args.get("category", "").strip()
     priority = request.args.get("priority", "").strip()
     status = request.args.get("status", "").strip()
+    flag = request.args.get("flag", "").strip()
+    sort = request.args.get("sort", "newest").strip()
     page = request.args.get("page", 1, type=int)
 
     query = Complaint.query.filter_by(user_id=current_user.id)
@@ -46,8 +49,10 @@ def complaints():
         category=category,
         priority=priority,
         status=status,
+        flag=flag,
+        sort=sort,
     )
-    pagination = query.order_by(Complaint.created_at.desc()).paginate(
+    pagination = query.paginate(
         page=page,
         per_page=current_app.config["ITEMS_PER_PAGE"],
         error_out=False,
@@ -64,6 +69,8 @@ def complaints():
             "category": category,
             "priority": priority,
             "status": status,
+            "flag": flag,
+            "sort": sort,
         },
     )
 
@@ -81,6 +88,23 @@ def submit_complaint():
             priority=form.priority.data,
             location=form.location.data,
         )
+        # Optional file/image attachment during submission
+        file_obj = request.files.get("attachment")
+        if file_obj and file_obj.filename:
+            attachment, err = save_attachment(complaint, current_user, file_obj)
+            if err:
+                flash(f"Complaint created, but attachment was skipped: {err}", "warning")
+            else:
+                log_complaint_update(
+                    complaint=complaint,
+                    actor=current_user,
+                    action="Attachment Added",
+                    old_status=complaint.status,
+                    new_status=complaint.status,
+                    remarks=f"Attached file: {attachment.original_filename} ({attachment.human_size}).",
+                )
+                db.session.commit()
+
         flash(
             f"Complaint submitted successfully! Your ticket ID is {complaint.ticket_id}.",
             "success",
@@ -97,7 +121,14 @@ def complaint_detail(complaint_id: int):
         abort(404)
     if complaint.user_id != current_user.id:
         abort(403)
-    return render_template("user/complaint_detail.html", complaint=complaint)
+    visible_comments = [c for c in complaint.comments if not c.is_internal]
+    return render_template(
+        "user/complaint_detail.html",
+        complaint=complaint,
+        visible_comments=visible_comments,
+        comment_form=ComplaintCommentForm(),
+        feedback_form=ComplaintFeedbackForm(obj=complaint.feedback),
+    )
 
 
 @user_bp.route("/complaints/<int:complaint_id>/edit", methods=["GET", "POST"])

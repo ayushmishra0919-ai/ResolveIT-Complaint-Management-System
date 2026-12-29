@@ -17,7 +17,7 @@
         </a>
       </div>
       <div class="surface-card-body">
-        <form method="POST" novalidate>
+        <form method="POST" enctype="multipart/form-data" novalidate data-loading-form>
           {{ form.hidden_tag() }}
           <div class="row g-3">
             <div class="col-12">
@@ -49,6 +49,14 @@
               {{ form.description(class="form-control" + (" is-invalid" if form.description.errors else ""), rows="5", placeholder="Provide clear details such as when the issue started, who is affected, and any error messages...") }}
               {% for err in form.description.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
             </div>
+
+            {% if not is_edit %}
+              <div class="col-12">
+                {{ form.attachment.label(class="form-label") }}
+                {{ form.attachment(class="form-control", accept=".png,.jpg,.jpeg,.gif,.webp,.pdf,.txt,.doc,.docx") }}
+                <div class="form-text small">Optional — attach a screenshot or document (max 5 MB: PNG, JPG, GIF, WEBP, PDF, TXT, DOC, DOCX).</div>
+              </div>
+            {% endif %}
           </div>
 
           <div class="d-flex justify-content-end gap-2 mt-4">

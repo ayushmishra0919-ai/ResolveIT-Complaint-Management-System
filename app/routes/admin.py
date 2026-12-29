@@ -15,7 +15,7 @@ from flask_login import current_user
 
 from app.decorators import admin_required
 from app.extensions import db
-from app.forms import AdminComplaintUpdateForm, StaffCreateForm
+from app.forms import AdminComplaintUpdateForm, ComplaintCommentForm, StaffCreateForm
 from app.models import CATEGORIES, PRIORITIES, STATUSES, Complaint, Staff, User
 from app.services.analytics import get_admin_analytics
 from app.services.complaints import apply_admin_update, filter_complaints_query
@@ -28,7 +28,9 @@ admin_bp = Blueprint("admin", __name__, url_prefix="/admin")
 def dashboard():
     analytics = get_admin_analytics()
     recent_complaints = (
-        Complaint.query.order_by(Complaint.created_at.desc()).limit(8).all()
+        Complaint.query.order_by(Complaint.is_escalated.desc(), Complaint.created_at.desc())
+        .limit(8)
+        .all()
     )
     return render_template(
         "admin/dashboard.html",
@@ -60,22 +62,26 @@ def complaints():
     priority = request.args.get("priority", "").strip()
     status = request.args.get("status", "").strip()
     assigned = request.args.get("assigned", "").strip()
+    flag = request.args.get("flag", "").strip()
+    sort = request.args.get("sort", "newest").strip()
     page = request.args.get("page", 1, type=int)
 
     query = Complaint.query
+    if assigned == "unassigned":
+        query = query.filter(Complaint.assigned_staff_id.is_(None))
+    elif assigned.isdigit():
+        query = query.filter(Complaint.assigned_staff_id == int(assigned))
+
     query = filter_complaints_query(
         query,
         search=search,
         category=category,
         priority=priority,
         status=status,
+        flag=flag,
+        sort=sort,
     )
-    if assigned == "unassigned":
-        query = query.filter(Complaint.assigned_staff_id.is_(None))
-    elif assigned.isdigit():
-        query = query.filter(Complaint.assigned_staff_id == int(assigned))
-
-    pagination = query.order_by(Complaint.created_at.desc()).paginate(
+    pagination = query.paginate(
         page=page,
         per_page=current_app.config["ITEMS_PER_PAGE"],
         error_out=False,
@@ -95,6 +101,8 @@ def complaints():
             "priority": priority,
             "status": status,
             "assigned": assigned,
+            "flag": flag,
+            "sort": sort,
         },
     )
 
@@ -139,6 +147,8 @@ def complaint_detail(complaint_id: int):
         "admin/complaint_detail.html",
         complaint=complaint,
         form=form,
+        visible_comments=complaint.comments,
+        comment_form=ComplaintCommentForm(),
     )
 
 

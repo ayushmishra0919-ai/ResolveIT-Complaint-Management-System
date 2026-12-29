@@ -4,7 +4,8 @@ import os
 from pathlib import Path
 
 import click
-from flask import Flask, render_template
+from flask import Flask, flash, redirect, render_template, request
+from flask_login import current_user
 
 from app.config import CONFIG_MAP
 from app.extensions import csrf, db, login_manager, migrate
@@ -22,8 +23,9 @@ def create_app(config_name: str | None = None) -> Flask:
     if env == "production" and hasattr(config_class, "validate"):
         config_class.validate()
 
-    # Ensure instance folder exists for local SQLite fallback
+    # Ensure instance and upload folders exist
     Path(app.instance_path).mkdir(parents=True, exist_ok=True)
+    Path(app.config["UPLOAD_FOLDER"]).mkdir(parents=True, exist_ok=True)
 
     # Initialize Flask extensions
     db.init_app(app)
@@ -41,7 +43,9 @@ def create_app(config_name: str | None = None) -> Flask:
     from app.routes.admin import admin_bp
     from app.routes.auth import auth_bp
     from app.routes.main import main_bp
+    from app.routes.notifications import notifications_bp
     from app.routes.staff import staff_bp
+    from app.routes.tickets import tickets_bp
     from app.routes.user import user_bp
 
     app.register_blueprint(main_bp)
@@ -49,6 +53,20 @@ def create_app(config_name: str | None = None) -> Flask:
     app.register_blueprint(user_bp)
     app.register_blueprint(admin_bp)
     app.register_blueprint(staff_bp)
+    app.register_blueprint(notifications_bp)
+    app.register_blueprint(tickets_bp)
+
+    # Inject live in-app notification state for authenticated users
+    @app.context_processor
+    def inject_notifications():
+        if current_user.is_authenticated:
+            from app.services.notifications import get_recent_notifications, get_unread_count
+
+            return {
+                "unread_notifications_count": get_unread_count(current_user.id),
+                "recent_notifications": get_recent_notifications(current_user.id, limit=6),
+            }
+        return {"unread_notifications_count": 0, "recent_notifications": []}
 
     # Security response headers
     @app.after_request
@@ -73,6 +91,12 @@ def create_app(config_name: str | None = None) -> Flask:
     @app.errorhandler(404)
     def not_found(_error):
         return render_template("errors/404.html"), 404
+
+    @app.errorhandler(413)
+    def file_too_large(_error):
+        max_mb = int(app.config.get("MAX_CONTENT_LENGTH", 5 * 1024 * 1024)) // (1024 * 1024)
+        flash(f"Uploaded file is too large. Maximum allowed size is {max_mb} MB.", "danger")
+        return redirect(request.referrer or "/")
 
     @app.errorhandler(500)
     def server_error(_error):

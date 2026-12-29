@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "components/_status_badge.html" import status_badge %}
 {% from "components/_priority_badge.html" import priority_badge %}
+{% from "components/_complaint_extras.html" import render_status_flags, render_attachments, render_comments, render_feedback_card %}
 
 {% block title %}Work Ticket {{ complaint.ticket_id }}{% endblock %}
 {% block page_title %}Assigned Complaint{% endblock %}
@@ -24,14 +25,21 @@
           <span class="ticket-code mb-2 d-inline-block">{{ complaint.ticket_id }}</span>
           <h4 class="fw-bold mb-0">{{ complaint.title }}</h4>
         </div>
-        <div class="d-flex gap-2">
+        <div class="d-flex flex-wrap gap-2">
           {{ priority_badge(complaint.priority) }}
           {{ status_badge(complaint.status) }}
+          {{ render_status_flags(complaint) }}
         </div>
       </div>
       <div class="surface-card-body">
         <h6 class="text-muted small text-uppercase fw-bold">Problem Description</h6>
         <p class="mb-4" style="white-space: pre-line;">{{ complaint.description }}</p>
+
+        {% if complaint.is_escalated and complaint.escalation_reason %}
+          <div class="alert alert-danger py-2 small mb-3">
+            <strong><i class="bi bi-exclamation-triangle-fill me-1"></i>Escalated:</strong> {{ complaint.escalation_reason }}
+          </div>
+        {% endif %}
 
         <div class="row g-2 small bg-light border rounded-3 p-3 mb-3">
           <div class="col-sm-6"><strong>Reporter:</strong> {{ complaint.user.full_name }}</div>
@@ -39,6 +47,9 @@
           <div class="col-sm-6"><strong>Category:</strong> {{ complaint.category }}</div>
           <div class="col-sm-6"><strong>Location:</strong> {{ complaint.location or 'Not specified' }}</div>
           <div class="col-sm-6"><strong>Submitted:</strong> {{ complaint.created_at|fmt_dt }}</div>
+          <div class="col-sm-6 {% if complaint.is_overdue %}text-danger fw-semibold{% endif %}">
+            <strong>Target SLA:</strong> {{ complaint.effective_due_at|fmt_dt }}
+          </div>
           {% if complaint.user.phone %}
             <div class="col-sm-6"><strong>Contact:</strong> {{ complaint.user.phone }}</div>
           {% endif %}
@@ -53,7 +64,10 @@
       </div>
     </div>
 
-    <div class="surface-card">
+    {{ render_attachments(complaint) }}
+    {{ render_comments(complaint, visible_comments, comment_form, allow_internal=True) }}
+
+    <div class="surface-card mt-4">
       <div class="surface-card-header">
         <h6 class="mb-0 fw-bold"><i class="bi bi-clock-history text-primary me-2"></i>Activity Timeline</h6>
       </div>
@@ -61,7 +75,7 @@
         <div class="timeline">
           {% for u in complaint.updates %}
             <div class="timeline-item">
-              <span class="timeline-dot {% if u.action == 'Resolved' %}dot-resolved{% elif u.action == 'Rejected' %}dot-rejected{% elif u.action == 'Assigned' %}dot-assigned{% elif u.action == 'Submitted' %}dot-pending{% endif %}"></span>
+              <span class="timeline-dot {% if u.action == 'Resolved' %}dot-resolved{% elif u.action in ('Rejected', 'Escalated') %}dot-rejected{% elif u.action == 'Assigned' %}dot-assigned{% elif u.action == 'Submitted' %}dot-pending{% endif %}"></span>
               <div class="d-flex flex-wrap justify-content-between gap-2 mb-1">
                 <div class="fw-bold small">{{ u.action }}</div>
                 <span class="text-muted" style="font-size: 0.76rem;">{{ u.created_at|fmt_dt }}</span>
@@ -79,7 +93,7 @@
   </div>
 
   <div class="col-lg-5">
-    <div class="surface-card sticky-top" style="top: 90px;">
+    <div class="surface-card">
       <div class="surface-card-header">
         <h6 class="mb-0 fw-bold"><i class="bi bi-wrench-adjustable text-primary me-2"></i>Update Progress</h6>
       </div>
@@ -89,7 +103,7 @@
             This complaint was rejected by an administrator and cannot be modified.
           </div>
         {% else %}
-          <form method="POST" novalidate>
+          <form method="POST" novalidate data-loading-form>
             {{ form.hidden_tag() }}
             <div class="mb-3">
               {{ form.status.label(class="form-label") }}
@@ -100,13 +114,15 @@
               {{ form.remarks(class="form-control" + (" is-invalid" if form.remarks.errors else ""), rows="5", placeholder="Describe diagnostics, parts replaced, or verification steps performed...") }}
               {% for err in form.remarks.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
             </div>
-            <button type="submit" class="btn btn-primary w-100 rounded-pill py-2">
+            <button type="submit" class="btn btn-primary w-100 rounded-pill py-2" data-loading-text="Posting...">
               <i class="bi bi-send-check me-1"></i>Post Update
             </button>
           </form>
         {% endif %}
       </div>
     </div>
+
+    {{ render_feedback_card(complaint) }}
   </div>
 </div>
 {% endblock %}

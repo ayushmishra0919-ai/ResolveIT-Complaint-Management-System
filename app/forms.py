@@ -1,6 +1,7 @@
 """Flask-WTF forms with built-in CSRF protection and server-side validation."""
 
 from flask_wtf import FlaskForm
+from flask_wtf.file import FileField
 from wtforms import (
     BooleanField,
     PasswordField,
@@ -12,6 +13,7 @@ from wtforms import (
 from wtforms.validators import DataRequired, Email, EqualTo, Length, Optional, ValidationError
 
 from app.models import ALLOWED_STAFF_STATUSES, CATEGORIES, PRIORITIES, STATUSES, User
+from app.services.security import validate_password_strength
 
 
 def _normalize_email(value: str | None) -> str | None:
@@ -41,7 +43,7 @@ class RegistrationForm(FlaskForm):
     )
     password = PasswordField(
         "Password",
-        validators=[DataRequired(), Length(min=8, max=128)],
+        validators=[DataRequired(), Length(min=8, max=128), validate_password_strength],
     )
     confirm_password = PasswordField(
         "Confirm Password",
@@ -74,6 +76,34 @@ class LoginForm(FlaskForm):
     submit = SubmitField("Sign In")
 
 
+class ForgotPasswordForm(FlaskForm):
+    """Request a single-use password reset email."""
+
+    email = StringField(
+        "Registered Email Address",
+        filters=[_normalize_email],
+        validators=[DataRequired(), Email(), Length(max=180)],
+    )
+    submit = SubmitField("Send Reset Link")
+
+
+class ResetPasswordForm(FlaskForm):
+    """Set a new strong password using a validated reset token."""
+
+    new_password = PasswordField(
+        "New Password",
+        validators=[DataRequired(), Length(min=8, max=128), validate_password_strength],
+    )
+    confirm_password = PasswordField(
+        "Confirm New Password",
+        validators=[
+            DataRequired(),
+            EqualTo("new_password", message="Passwords must match."),
+        ],
+    )
+    submit = SubmitField("Reset Password")
+
+
 class ProfileForm(FlaskForm):
     """Profile update form for authenticated users."""
 
@@ -93,7 +123,7 @@ class ProfileForm(FlaskForm):
 
 
 class ChangePasswordForm(FlaskForm):
-    """Password change form verifying current password before updating."""
+    """Password change form verifying current password and enforcing strength rules."""
 
     current_password = PasswordField(
         "Current Password",
@@ -101,7 +131,7 @@ class ChangePasswordForm(FlaskForm):
     )
     new_password = PasswordField(
         "New Password",
-        validators=[DataRequired(), Length(min=8, max=128)],
+        validators=[DataRequired(), Length(min=8, max=128), validate_password_strength],
     )
     confirm_new_password = PasswordField(
         "Confirm New Password",
@@ -139,6 +169,7 @@ class ComplaintForm(FlaskForm):
         "Detailed Description",
         validators=[DataRequired(), Length(min=15, max=4000)],
     )
+    attachment = FileField("Attachment / Screenshot (optional)")
     submit = SubmitField("Submit Complaint")
 
 
@@ -193,7 +224,7 @@ class StaffCreateForm(FlaskForm):
     )
     password = PasswordField(
         "Temporary Password",
-        validators=[DataRequired(), Length(min=8, max=128)],
+        validators=[DataRequired(), Length(min=8, max=128), validate_password_strength],
     )
     submit = SubmitField("Add Staff Member")
 
@@ -215,3 +246,30 @@ class StaffComplaintUpdateForm(FlaskForm):
         validators=[DataRequired(), Length(min=5, max=2000)],
     )
     submit = SubmitField("Post Update")
+
+
+class ComplaintCommentForm(FlaskForm):
+    """Communication thread comment form."""
+
+    body = TextAreaField(
+        "Add a Comment",
+        validators=[DataRequired(), Length(min=2, max=2000)],
+    )
+    is_internal = BooleanField("Internal note (visible to Admin & Staff only)")
+    submit = SubmitField("Post Comment")
+
+
+class ComplaintFeedbackForm(FlaskForm):
+    """Post-resolution satisfaction feedback form."""
+
+    rating = SelectField(
+        "Rating",
+        coerce=int,
+        choices=[(5, "5 - Excellent"), (4, "4 - Good"), (3, "3 - Satisfactory"), (2, "2 - Poor"), (1, "1 - Very Poor")],
+        validators=[DataRequired()],
+    )
+    comment = TextAreaField(
+        "Feedback Comment (optional)",
+        validators=[Optional(), Length(max=1000)],
+    )
+    submit = SubmitField("Submit Feedback")

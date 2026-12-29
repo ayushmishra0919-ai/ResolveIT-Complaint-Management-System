@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Notifications{% endblock %}
+{% block page_title %}Notifications{% endblock %}
+{% block page_subtitle %}Stay updated on submissions, assignments, remarks, and resolutions{% endblock %}
+
+{% block content %}
+<div class="surface-card">
+  <div class="surface-card-header">
+    <div class="d-flex align-items-center gap-2">
+      <a href="{{ url_for('notifications.index', filter='all') }}" class="btn btn-sm rounded-pill px-3 {{ 'btn-primary' if filter_mode != 'unread' else 'btn-light border' }}">All</a>
+      <a href="{{ url_for('notifications.index', filter='unread') }}" class="btn btn-sm rounded-pill px-3 {{ 'btn-primary' if filter_mode == 'unread' else 'btn-light border' }}">
+        Unread {% if unread_total > 0 %}<span class="badge bg-white text-primary ms-1">{{ unread_total }}</span>{% endif %}
+      </a>
+    </div>
+    {% if unread_total > 0 %}
+      <form method="POST" action="{{ url_for('notifications.mark_all_read') }}" class="m-0">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-sm btn-outline-secondary rounded-pill px-3">
+          <i class="bi bi-check2-all me-1"></i>Mark All Read
+        </button>
+      </form>
+    {% endif %}
+  </div>
+  <div class="list-group list-group-flush">
+    {% if notifications %}
+      {% for n in notifications %}
+        <div class="list-group-item d-flex align-items-start justify-content-between gap-3 py-3 {% if not n.is_read %}bg-primary-subtle bg-opacity-25{% endif %}">
+          <div class="d-flex align-items-start gap-3">
+            <span class="kpi-icon flex-shrink-0 {% if n.category == 'escalation' %}icon-rose{% elif n.category == 'resolution' %}icon-emerald{% elif n.category == 'assignment' %}icon-sky{% elif n.category == 'submission' %}icon-indigo{% elif n.category == 'feedback' %}icon-amber{% else %}icon-slate{% endif %}" style="width: 38px; height: 38px; font-size: 1rem;">
+              <i class="bi {% if n.category == 'escalation' %}bi-exclamation-triangle-fill{% elif n.category == 'resolution' %}bi-check-circle-fill{% elif n.category == 'assignment' %}bi-person-check-fill{% elif n.category == 'comment' %}bi-chat-dots-fill{% elif n.category == 'feedback' %}bi-star-fill{% else %}bi-bell-fill{% endif %}"></i>
+            </span>
+            <div>
+              <div class="d-flex align-items-center gap-2">
+                <span class="fw-bold small">{{ n.title }}</span>
+                {% if not n.is_read %}<span class="badge bg-primary rounded-pill" style="font-size: 0.65rem;">New</span>{% endif %}
+              </div>
+              <div class="small text-secondary mt-1">{{ n.message }}</div>
+              <div class="text-muted mt-1" style="font-size: 0.75rem;">{{ n.created_at|fmt_dt }}</div>
+            </div>
+          </div>
+          <div class="d-flex gap-2 flex-shrink-0">
+            {% if n.complaint_id %}
+              <a href="{{ url_for('notifications.open_notification', notification_id=n.id) }}" class="btn btn-sm btn-soft-primary rounded-pill px-3">Open</a>
+            {% endif %}
+            {% if not n.is_read %}
+              <form method="POST" action="{{ url_for('notifications.mark_read', notification_id=n.id) }}" class="m-0">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-sm btn-light border rounded-pill" title="Mark read"><i class="bi bi-check2"></i></button>
+              </form>
+            {% endif %}
+          </div>
+        </div>
+      {% endfor %}
+    {% else %}
+      <div class="empty-state">
+        <i class="bi bi-bell-slash"></i>
+        <h6 class="fw-bold text-dark">You're all caught up</h6>
+        <p class="small mb-0">No {{ 'unread ' if filter_mode == 'unread' else '' }}notifications yet.</p>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

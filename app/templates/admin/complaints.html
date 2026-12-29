@@ -52,7 +52,26 @@
           {% endfor %}
         </select>
       </div>
-      <div class="col-12 d-flex justify-content-end gap-2 mt-2">
+      <div class="col-lg-2 col-md-4 col-6">
+        <label class="form-label">SLA Flag</label>
+        <select name="flag" class="form-select">
+          <option value="">All Tickets</option>
+          <option value="overdue" {% if filters.flag == 'overdue' %}selected{% endif %}>Overdue</option>
+          <option value="escalated" {% if filters.flag == 'escalated' %}selected{% endif %}>Escalated</option>
+        </select>
+      </div>
+      <div class="col-lg-2 col-md-4 col-6">
+        <label class="form-label">Sort By</label>
+        <select name="sort" class="form-select">
+          <option value="newest" {% if filters.sort == 'newest' %}selected{% endif %}>Newest First</option>
+          <option value="oldest" {% if filters.sort == 'oldest' %}selected{% endif %}>Oldest First</option>
+          <option value="priority_high" {% if filters.sort == 'priority_high' %}selected{% endif %}>Priority (High → Low)</option>
+          <option value="priority_low" {% if filters.sort == 'priority_low' %}selected{% endif %}>Priority (Low → High)</option>
+          <option value="due_soon" {% if filters.sort == 'due_soon' %}selected{% endif %}>SLA Due Soon</option>
+          <option value="updated" {% if filters.sort == 'updated' %}selected{% endif %}>Recently Updated</option>
+        </select>
+      </div>
+      <div class="col-lg-8 col-md-12 d-flex justify-content-end gap-2 mt-2">
         <a href="{{ url_for('admin.complaints') }}" class="btn btn-light border rounded-pill px-3">
           <i class="bi bi-arrow-counterclockwise me-1"></i>Reset
         </a>

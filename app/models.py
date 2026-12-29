@@ -1,6 +1,6 @@
 """SQLAlchemy database models for ResolveIT."""
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from flask_login import UserMixin
 from sqlalchemy import CheckConstraint
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -23,6 +23,15 @@ PRIORITIES = ("Low", "Medium", "High")
 STATUSES = ("Pending", "In Progress", "Resolved", "Rejected")
 
 ALLOWED_STAFF_STATUSES = ("In Progress", "Resolved")
+
+DEFAULT_SLA_HOURS = {"High": 24, "Medium": 72, "Low": 120}
+
+
+def ensure_utc(dt: datetime | None) -> datetime | None:
+    """Normalize naive SQLite datetimes to timezone-aware UTC."""
+    if dt is None:
+        return None
+    return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt
 
 
 def utcnow() -> datetime:
@@ -70,6 +79,17 @@ class User(UserMixin, db.Model):
     updates_authored = db.relationship(
         "ComplaintUpdate",
         back_populates="updated_by",
+    )
+    notifications = db.relationship(
+        "Notification",
+        back_populates="user",
+        cascade="all, delete-orphan",
+        order_by="Notification.created_at.desc()",
+    )
+    reset_tokens = db.relationship(
+        "PasswordResetToken",
+        back_populates="user",
+        cascade="all, delete-orphan",
     )
 
     @property
@@ -191,6 +211,11 @@ class Complaint(db.Model):
         index=True,
     )
     admin_remarks = db.Column(db.Text, nullable=True)
+    due_at = db.Column(db.DateTime(timezone=True), nullable=True, index=True)
+    is_escalated = db.Column(db.Boolean, nullable=False, default=False, server_default=db.text("false"))
+    escalated_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    escalation_reason = db.Column(db.Text, nullable=True)
+    reopened_count = db.Column(db.Integer, nullable=False, default=0, server_default=db.text("0"))
     resolved_at = db.Column(db.DateTime(timezone=True), nullable=True)
     created_at = db.Column(
         db.DateTime(timezone=True), nullable=False, default=utcnow, index=True
@@ -208,19 +233,51 @@ class Complaint(db.Model):
         cascade="all, delete-orphan",
         order_by="ComplaintUpdate.created_at.desc()",
     )
+    attachments = db.relationship(
+        "ComplaintAttachment",
+        back_populates="complaint",
+        cascade="all, delete-orphan",
+        order_by="ComplaintAttachment.created_at.desc()",
+    )
+    comments = db.relationship(
+        "ComplaintComment",
+        back_populates="complaint",
+        cascade="all, delete-orphan",
+        order_by="ComplaintComment.created_at.asc()",
+    )
+    feedback = db.relationship(
+        "ComplaintFeedback",
+        back_populates="complaint",
+        uselist=False,
+        cascade="all, delete-orphan",
+    )
+
+    @property
+    def effective_due_at(self) -> datetime | None:
+        """Return stored due_at or compute SLA target from created_at for legacy rows."""
+        if self.due_at:
+            return ensure_utc(self.due_at)
+        created = ensure_utc(self.created_at)
+        if not created:
+            return None
+        hours = DEFAULT_SLA_HOURS.get(self.priority, 72)
+        return created + timedelta(hours=hours)
+
+    @property
+    def is_overdue(self) -> bool:
+        """True when an open ticket has passed its SLA target timestamp."""
+        if self.status not in ("Pending", "In Progress"):
+            return False
+        due = self.effective_due_at
+        return bool(due and utcnow() > due)
 
     @property
     def resolution_hours(self) -> float | None:
         """Compute hours between submission and resolution if resolved."""
         if not self.resolved_at or not self.created_at:
             return None
-        created = self.created_at
-        resolved = self.resolved_at
-        # Handle naive datetimes returned by SQLite during tests
-        if created.tzinfo is None:
-            created = created.replace(tzinfo=timezone.utc)
-        if resolved.tzinfo is None:
-            resolved = resolved.replace(tzinfo=timezone.utc)
+        created = ensure_utc(self.created_at)
+        resolved = ensure_utc(self.resolved_at)
         delta = (resolved - created).total_seconds()
         return round(max(delta / 3600.0, 0.0), 1)
 
@@ -260,3 +317,159 @@ class ComplaintUpdate(db.Model):
 
     def __repr__(self) -> str:
         return f"<ComplaintUpdate #{self.id} {self.action} on complaint={self.complaint_id}>"
+
+
+class PasswordResetToken(db.Model):
+    """Single-use, time-limited password reset tokens stored only as SHA-256 hashes."""
+
+    __tablename__ = "password_reset_tokens"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(
+        db.Integer,
+        db.ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    token_hash = db.Column(db.String(64), unique=True, nullable=False, index=True)
+    expires_at = db.Column(db.DateTime(timezone=True), nullable=False, index=True)
+    used_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow)
+
+    user = db.relationship("User", back_populates="reset_tokens")
+
+    @property
+    def is_expired(self) -> bool:
+        expires = ensure_utc(self.expires_at)
+        return expires is None or utcnow() >= expires
+
+    @property
+    def is_valid(self) -> bool:
+        return self.used_at is None and not self.is_expired
+
+    def __repr__(self) -> str:
+        return f"<PasswordResetToken user={self.user_id} used={self.used_at is not None}>"
+
+
+class Notification(db.Model):
+    """In-app notifications for Users, Staff, and Administrators."""
+
+    __tablename__ = "notifications"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(
+        db.Integer,
+        db.ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    complaint_id = db.Column(
+        db.Integer,
+        db.ForeignKey("complaints.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    title = db.Column(db.String(140), nullable=False)
+    message = db.Column(db.Text, nullable=False)
+    category = db.Column(db.String(40), nullable=False, default="status")
+    is_read = db.Column(db.Boolean, nullable=False, default=False, index=True)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow, index=True)
+
+    user = db.relationship("User", back_populates="notifications")
+    complaint = db.relationship("Complaint")
+
+    def __repr__(self) -> str:
+        return f"<Notification #{self.id} user={self.user_id} read={self.is_read}>"
+
+
+class ComplaintAttachment(db.Model):
+    """Validated file or image attachment uploaded to a complaint ticket."""
+
+    __tablename__ = "complaint_attachments"
+
+    id = db.Column(db.Integer, primary_key=True)
+    complaint_id = db.Column(
+        db.Integer,
+        db.ForeignKey("complaints.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    uploaded_by_id = db.Column(
+        db.Integer,
+        db.ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    original_filename = db.Column(db.String(255), nullable=False)
+    stored_filename = db.Column(db.String(255), unique=True, nullable=False)
+    mime_type = db.Column(db.String(120), nullable=False, default="application/octet-stream")
+    file_size = db.Column(db.Integer, nullable=False, default=0)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow)
+
+    complaint = db.relationship("Complaint", back_populates="attachments")
+    uploaded_by = db.relationship("User")
+
+    @property
+    def is_image(self) -> bool:
+        return self.mime_type.startswith("image/")
+
+    @property
+    def human_size(self) -> str:
+        if self.file_size < 1024:
+            return f"{self.file_size} B"
+        if self.file_size < 1024 * 1024:
+            return f"{self.file_size / 1024:.1f} KB"
+        return f"{self.file_size / (1024 * 1024):.1f} MB"
+
+
+class ComplaintComment(db.Model):
+    """Communication thread comment attached to a complaint."""
+
+    __tablename__ = "complaint_comments"
+
+    id = db.Column(db.Integer, primary_key=True)
+    complaint_id = db.Column(
+        db.Integer,
+        db.ForeignKey("complaints.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    author_id = db.Column(
+        db.Integer,
+        db.ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    body = db.Column(db.Text, nullable=False)
+    is_internal = db.Column(db.Boolean, nullable=False, default=False)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow, index=True)
+
+    complaint = db.relationship("Complaint", back_populates="comments")
+    author = db.relationship("User")
+
+
+class ComplaintFeedback(db.Model):
+    """Post-resolution rating (1-5 stars) and optional feedback comment."""
+
+    __tablename__ = "complaint_feedback"
+    __table_args__ = (
+        CheckConstraint("rating >= 1 AND rating <= 5", name="ck_feedback_rating_range"),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    complaint_id = db.Column(
+        db.Integer,
+        db.ForeignKey("complaints.id", ondelete="CASCADE"),
+        unique=True,
+        nullable=False,
+        index=True,
+    )
+    user_id = db.Column(
+        db.Integer,
+        db.ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    rating = db.Column(db.Integer, nullable=False)
+    comment = db.Column(db.Text, nullable=True)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow)
+
+    complaint = db.relationship("Complaint", back_populates="feedback")
+    user = db.relationship("User")

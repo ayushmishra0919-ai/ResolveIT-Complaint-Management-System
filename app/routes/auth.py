@@ -1,13 +1,27 @@
-"""Authentication routes: registration, login, logout, and profile management."""
+"""Authentication routes: register, login, logout, forgot/reset password, and profile."""
 
 from urllib.parse import urlparse
 
-from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask import Blueprint, current_app, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required, login_user, logout_user
 
 from app.extensions import db
-from app.forms import ChangePasswordForm, LoginForm, ProfileForm, RegistrationForm
+from app.forms import (
+    ChangePasswordForm,
+    ForgotPasswordForm,
+    LoginForm,
+    ProfileForm,
+    RegistrationForm,
+    ResetPasswordForm,
+)
 from app.models import User
+from app.services.email import (
+    consume_reset_token_and_update_password,
+    find_valid_reset_token,
+    issue_password_reset_token,
+    send_password_reset_email,
+)
+from app.services.security import check_rate_limit
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/auth")
 
@@ -51,6 +65,16 @@ def login():
 
     form = LoginForm()
     if form.validate_on_submit():
+        max_attempts, window = current_app.config.get("LOGIN_RATE_LIMIT", (10, 300))
+        client_key = request.remote_addr or "unknown"
+        allowed, retry_after = check_rate_limit("login", client_key, max_attempts, window)
+        if not allowed:
+            flash(
+                f"Too many login attempts. Please wait {retry_after} seconds before trying again.",
+                "danger",
+            )
+            return render_template("auth/login.html", form=form), 429
+
         email = form.email.data.strip().lower()
         user = User.query.filter_by(email=email).first()
 
@@ -71,6 +95,64 @@ def login():
         return redirect(url_for(user.dashboard_endpoint()))
 
     return render_template("auth/login.html", form=form)
+
+
+@auth_bp.route("/forgot-password", methods=["GET", "POST"])
+def forgot_password():
+    if current_user.is_authenticated:
+        return redirect(url_for(current_user.dashboard_endpoint()))
+
+    form = ForgotPasswordForm()
+    if form.validate_on_submit():
+        max_attempts, window = current_app.config.get("RESET_RATE_LIMIT", (5, 900))
+        client_key = request.remote_addr or "unknown"
+        allowed, retry_after = check_rate_limit("reset", client_key, max_attempts, window)
+        if not allowed:
+            flash(
+                f"Too many reset requests. Please try again in {max(retry_after // 60, 1)} minute(s).",
+                "danger",
+            )
+            return render_template("auth/forgot_password.html", form=form), 429
+
+        email = form.email.data.strip().lower()
+        user = User.query.filter_by(email=email, is_active_account=True).first()
+        if user:
+            raw_token = issue_password_reset_token(user)
+            send_password_reset_email(user, raw_token)
+
+        # Always show the exact same message so attackers cannot enumerate registered emails
+        flash(
+            "If an active account matches that email address, a password reset link has been sent. "
+            "The link expires in 15 minutes and can only be used once.",
+            "info",
+        )
+        return redirect(url_for("auth.login"))
+
+    return render_template("auth/forgot_password.html", form=form)
+
+
+@auth_bp.route("/reset-password/<token>", methods=["GET", "POST"])
+def reset_password(token: str):
+    if current_user.is_authenticated:
+        logout_user()
+
+    record, error_reason = find_valid_reset_token(token)
+    if not record:
+        if error_reason == "expired":
+            flash("This password reset link has expired. Please request a new one.", "warning")
+        elif error_reason == "used":
+            flash("This password reset link has already been used. Please request a new one.", "warning")
+        else:
+            flash("This password reset link is invalid. Please request a new one.", "danger")
+        return redirect(url_for("auth.forgot_password"))
+
+    form = ResetPasswordForm()
+    if form.validate_on_submit():
+        consume_reset_token_and_update_password(record, form.new_password.data)
+        flash("Your password has been reset successfully. Please sign in with your new password.", "success")
+        return redirect(url_for("auth.login"))
+
+    return render_template("auth/reset_password.html", form=form, token=token)
 
 
 @auth_bp.route("/logout", methods=["POST"])

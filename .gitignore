@@ -16,11 +16,12 @@ ENV/
 *.pem
 *.key
 
-# Local Databases
+# Local Databases & User Uploads
 *.db
 *.sqlite
 *.sqlite3
 instance/
+uploads/
 
 # Testing & Coverage
 .pytest_cache/
@@ -33,5 +34,7 @@ htmlcov/
 .DS_Store
 Thumbs.db
 
-# Logs
+# Logs & Temporary Files
 *.log
+*.tmp
+*.bak

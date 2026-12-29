@@ -11,11 +11,11 @@
 <div class="surface-card mb-4">
   <div class="surface-card-body">
     <form method="GET" class="row g-2 align-items-end">
-      <div class="col-md-3">
+      <div class="col-lg-4 col-md-6">
         <label class="form-label">Search Ticket / Keyword</label>
         <input type="text" name="q" value="{{ filters.q }}" class="form-control" placeholder="RIT-2026-... or title">
       </div>
-      <div class="col-md-2 col-6">
+      <div class="col-lg-2 col-md-3 col-6">
         <label class="form-label">Category</label>
         <select name="category" class="form-select">
           <option value="">All</option>
@@ -24,7 +24,7 @@
           {% endfor %}
         </select>
       </div>
-      <div class="col-md-2 col-6">
+      <div class="col-lg-2 col-md-3 col-6">
         <label class="form-label">Priority</label>
         <select name="priority" class="form-select">
           <option value="">All</option>
@@ -33,7 +33,7 @@
           {% endfor %}
         </select>
       </div>
-      <div class="col-md-2 col-6">
+      <div class="col-lg-2 col-md-4 col-6">
         <label class="form-label">Status</label>
         <select name="status" class="form-select">
           <option value="">All</option>
@@ -42,7 +42,7 @@
           {% endfor %}
         </select>
       </div>
-      <div class="col-md-2 col-6">
+      <div class="col-lg-2 col-md-4 col-6">
         <label class="form-label">Assignment</label>
         <select name="assigned" class="form-select">
           <option value="">Anyone</option>
@@ -52,9 +52,13 @@
           {% endfor %}
         </select>
       </div>
-      <div class="col-md-1 d-flex gap-1">
-        <button type="submit" class="btn btn-primary w-100 rounded-pill" title="Apply filters"><i class="bi bi-funnel"></i></button>
-        <a href="{{ url_for('admin.complaints') }}" class="btn btn-light border rounded-pill" title="Reset"><i class="bi bi-arrow-counterclockwise"></i></a>
+      <div class="col-12 d-flex justify-content-end gap-2 mt-2">
+        <a href="{{ url_for('admin.complaints') }}" class="btn btn-light border rounded-pill px-3">
+          <i class="bi bi-arrow-counterclockwise me-1"></i>Reset
+        </a>
+        <button type="submit" class="btn btn-primary rounded-pill px-4">
+          <i class="bi bi-funnel me-1"></i>Apply Filters
+        </button>
       </div>
     </form>
   </div>

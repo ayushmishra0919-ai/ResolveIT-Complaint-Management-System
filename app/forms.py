@@ -14,6 +14,11 @@ from wtforms.validators import DataRequired, Email, EqualTo, Length, Optional, V
 from app.models import ALLOWED_STAFF_STATUSES, CATEGORIES, PRIORITIES, STATUSES, User
 
 
+def _normalize_email(value: str | None) -> str | None:
+    """Trim whitespace and lowercase emails before WTForms validators run."""
+    return value.strip().lower() if isinstance(value, str) else value
+
+
 class RegistrationForm(FlaskForm):
     """Self-service registration form for standard users."""
 
@@ -23,6 +28,7 @@ class RegistrationForm(FlaskForm):
     )
     email = StringField(
         "Email Address",
+        filters=[_normalize_email],
         validators=[DataRequired(), Email(), Length(max=180)],
     )
     department = StringField(
@@ -57,6 +63,7 @@ class LoginForm(FlaskForm):
 
     email = StringField(
         "Email Address",
+        filters=[_normalize_email],
         validators=[DataRequired(), Email(), Length(max=180)],
     )
     password = PasswordField(
@@ -164,6 +171,7 @@ class StaffCreateForm(FlaskForm):
     )
     email = StringField(
         "Work Email",
+        filters=[_normalize_email],
         validators=[DataRequired(), Email(), Length(max=180)],
     )
     employee_code = StringField(
